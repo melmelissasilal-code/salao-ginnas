@@ -35,8 +35,8 @@ export default function Navbar() {
     <nav
       className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
         scrolled
-          ? 'bg-offwhite/90 backdrop-blur-md shadow-lg shadow-rose-salon/5'
-          : 'bg-offwhite/60 backdrop-blur-sm'
+          ? 'bg-[#FFFAF5]/95 backdrop-blur-md shadow-lg shadow-rose-salon/10'
+          : 'bg-[#FFFAF5]/80 backdrop-blur-md'
       }`}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between px-5 py-3 lg:px-8 lg:py-4">
@@ -91,7 +91,7 @@ export default function Navbar() {
 
       {/* ── Mobile Menu Overlay ── */}
       <div
-        className={`fixed inset-0 top-0 bg-graphite/40 backdrop-blur-sm z-40 transition-opacity duration-300 lg:hidden ${
+        className={`fixed inset-0 top-0 bg-[#2D2D2D]/60 backdrop-blur-sm z-40 transition-opacity duration-300 lg:hidden ${
           mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onClick={() => setMobileOpen(false)}
@@ -99,7 +99,7 @@ export default function Navbar() {
 
       {/* ── Mobile Slide-in Panel ── */}
       <div
-        className={`fixed top-0 right-0 h-full w-72 bg-offwhite z-50 shadow-2xl transition-transform duration-500 ease-out lg:hidden ${
+        className={`fixed top-0 right-0 h-[100dvh] w-72 bg-[#FFFAF5] z-50 shadow-2xl transition-transform duration-500 ease-out lg:hidden ${
           mobileOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
