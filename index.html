@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ginnas Admin & Simulador da Gabi</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- PAINEL ADMINISTRATIVO (ESQUERDA) -->
+        <aside class="admin-panel">
+            <div class="admin-header">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-gem"></i>
+                </div>
+                <h1>Ginnas Admin</h1>
+                <p class="subtitle">PAINEL DE CONTROLE DA AGENDA</p>
+            </div>
+
+            <!-- Seção: Agendamentos Confirmados -->
+            <section class="admin-section">
+                <h2><i class="fa-regular fa-calendar-check"></i> AGENDAMENTOS CONFIRMADOS</h2>
+                <div class="table-container">
+                    <table id="appointments-table">
+                        <thead>
+                            <tr>
+                                <th>Cliente</th>
+                                <th>Contato</th>
+                                <th>Serviço</th>
+                                <th>Data/Hora</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Inserido dinamicamente via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Seção: Configuração de Preços Base -->
+            <section class="admin-section">
+                <h2><i class="fa-solid fa-sliders"></i> CONFIGURAÇÃO DE PREÇOS BASE</h2>
+                <div class="price-grid">
+                    <div class="price-item">
+                        <span>Corte Customizado</span>
+                        <span class="price-val" contenteditable="true" data-key="corte">R$ 120</span>
+                    </div>
+                    <div class="price-item">
+                        <span>Lavagem Terapêutica</span>
+                        <span class="price-val" contenteditable="true" data-key="lavagem">R$ 80</span>
+                    </div>
+                    <div class="price-item">
+                        <span>Escova</span>
+                        <span class="price-val" contenteditable="true" data-key="escova">R$ 90</span>
+                    </div>
+                    <div class="price-item">
+                        <span>Hidratação</span>
+                        <span class="price-val" contenteditable="true" data-key="hidratacao">R$ 110</span>
+                    </div>
+                    <div class="price-item">
+                        <span>Nutrição</span>
+                        <span class="price-val" contenteditable="true" data-key="nutricao">R$ 130</span>
+                    </div>
+                    <div class="price-item">
+                        <span>Reconstrução Capilar</span>
+                        <span class="price-val" contenteditable="true" data-key="reconstrucao">R$ 150</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- NOVO: Console de Triagem em Tempo Real -->
+            <section class="admin-section">
+                <h2><i class="fa-solid fa-terminal"></i> CONSOLE DE LOGS DO WHATSAPP (MISTO)</h2>
+                <div class="console-log" id="console-log">
+                    <div class="log-line system">[SISTEMA] Motor de Triagem inicializado. Aguardando mensagens...</div>
+                </div>
+            </section>
+
+            <button class="btn-reset" id="btn-clear-data">
+                <i class="fa-solid fa-trash-can"></i> Limpar Dados e Reiniciar
+            </button>
+        </aside>
+
+        <!-- MOCKUP DO SMARTPHONE (DIREITA) -->
+        <main class="simulator-container">
+            <div class="smartphone">
+                <div class="notch"></div>
+                <div class="phone-screen">
+                    
+                    <!-- Top Bar do WhatsApp -->
+                    <div class="chat-header">
+                        <div class="chat-header-left">
+                            <i class="fa-solid fa-arrow-left back-btn"></i>
+                            <div class="avatar-container">
+                                <div class="avatar">G</div>
+                                <span class="online-dot"></span>
+                            </div>
+                            <div class="chat-info">
+                                <span class="chat-name">Gabi | Salão Ginnas</span>
+                                <span class="chat-status"><i class="fa-solid fa-sparkles"></i> Consultora de Autocuidado</span>
+                            </div>
+                        </div>
+                        <div class="chat-header-right">
+                            <i class="fa-solid fa-phone"></i>
+                            <i class="fa-solid fa-ellipsis-vertical"></i>
+                        </div>
+                    </div>
+
+                    <!-- Corpo da conversa -->
+                    <div class="chat-body" id="chat-body">
+                        <!-- Mensagens iniciais de simulação -->
+                    </div>
+
+                    <!-- Chips de Resposta Rápida/Sugestões -->
+                    <div class="quick-chips-container" id="chips-container">
+                        <!-- Gerado dinamicamente dependendo do estado -->
+                    </div>
+
+                    <!-- Input de Mensagem -->
+                    <div class="chat-input-area">
+                        <input type="text" id="chat-input" placeholder="Escreva sua mensagem..." autocomplete="off">
+                        <button id="btn-send"><i class="fa-solid fa-paper-plane"></i></button>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+node_modules/
+.env
+agendamentos.json
+*.log
+.gemini/
+brain/
+conversations/
+html_artifacts/
+implicit/
+knowledge/
+scratch/
+installation_id
