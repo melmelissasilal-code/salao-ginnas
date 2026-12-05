@@ -169,9 +169,15 @@ create policy "staff_insert_cupons" on public.cupons
 -- políticas para a role `anon` no SQL Editor abaixo (descomente apenas se quiser
 -- operação direta via VITE_SUPABASE_ANON_KEY sem tela de login):
 --
+-- drop policy if exists "anon_sync_transactions" on public.transactions;
 -- create policy "anon_sync_transactions" on public.transactions for all to anon using (true) with check (true);
+-- drop policy if exists "anon_sync_products" on public.products;
 -- create policy "anon_sync_products" on public.products for all to anon using (true) with check (true);
+-- drop policy if exists "anon_sync_cupons" on public.cupons;
 -- create policy "anon_sync_cupons" on public.cupons for all to anon using (true) with check (true);
+-- grant usage on schema public to anon, authenticated;
+-- grant select, insert, update, delete on public.transactions, public.products, public.cupons to anon, authenticated;
+-- grant usage, select on all sequences in schema public to anon, authenticated;
 -- ============================================================================
 
 -- Ativar Realtime para sincronização imediata entre o celular da Mãe e da Mary
