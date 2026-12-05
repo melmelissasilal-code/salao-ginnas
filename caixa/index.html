@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <!-- Oculto dos mecanismos de busca -->
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Registro de Serviços | Salão Ginnas</title>
+
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#1C191D" />
+    <meta name="msapplication-navbutton-color" content="#1C191D" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Serviços Ginnas" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest-caixa.json" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-[#FAF6F4] text-[#1C191D] antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/caixa/main.tsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .catch((err) => console.error('[PWA] Erro ao registrar Service Worker:', err));
+        });
+      }
+    </script>
+  </body>
+</html>

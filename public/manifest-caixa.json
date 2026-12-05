@@ -1,0 +1,25 @@
+{
+  "short_name": "Serviços Ginnas",
+  "name": "Registro de Serviços — Salão Ginnas",
+  "description": "Registro de serviços, produtos e gestão do Salão Ginnas",
+  "icons": [
+    {
+      "src": "/images/pwa-icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/pwa-icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/caixa",
+  "scope": "/caixa",
+  "background_color": "#FAF6F4",
+  "theme_color": "#1C191D",
+  "display": "standalone",
+  "orientation": "portrait"
+}

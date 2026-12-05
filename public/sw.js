@@ -1,8 +1,9 @@
-const CACHE_NAME = 'ginnas-cache-v3';
+const CACHE_NAME = 'ginnas-cache-v4';
 const PRE_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/manifest-caixa.json',
   '/favicon.svg',
   '/icons.svg',
   '/images/pwa-icon-192.png',
@@ -78,8 +79,11 @@ self.addEventListener('fetch', (event) => {
           if (cachedResponse) {
             return cachedResponse;
           }
-          // Se for uma requisição de página HTML, retorna o index.html como fallback
+          // Se for uma requisição de página HTML, retorna o fallback apropriado
           if (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html')) {
+            if (url.pathname.startsWith('/caixa')) {
+              return caches.match('/caixa/index.html');
+            }
             return caches.match('/index.html');
           }
         });

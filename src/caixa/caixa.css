@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme {
+  --color-charcoal: #1C191D;
+  --color-rose-burnt: #D48394;
+  --color-champagne: #D8B27A;
+  --color-warm-bg: #FAF6F4;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: #FAF6F4;
+  color: #1C191D;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.touch-btn {
+  min-height: 44px;
+}
