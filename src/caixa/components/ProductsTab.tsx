@@ -257,7 +257,7 @@ export function ProductsTab({
                           : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15'
                       }`}
                     >
-                      {prof === 'mae' ? 'Mãe' : PROFESSIONAL_LABELS[prof]}
+                      {prof === 'mae' ? 'Gina' : PROFESSIONAL_LABELS[prof]}
                     </button>
                   ))}
                 </div>

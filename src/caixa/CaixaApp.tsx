@@ -143,7 +143,7 @@ export function CaixaApp() {
     { id: 'produtos', label: 'Produtos', icon: Package },
     { id: 'saidas', label: 'Saídas', icon: Gift },
     { id: 'grupo', label: 'Do Grupo', icon: MessageSquarePlus },
-    { id: 'mae', label: 'Mãe', icon: Lock },
+    { id: 'mae', label: 'Gina', icon: Lock },
   ];
 
   return (

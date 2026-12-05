@@ -126,7 +126,7 @@ export function ServiceTab({
           'success',
           saved.amount > 0
             ? `Atendimento registrado: ${formatBRL(saved.amount)}`
-            : 'Atendimento registrado! (Mãe define o valor depois)'
+            : 'Atendimento registrado! (Gina define o valor depois)'
         );
       }
     } catch (err) {
@@ -157,7 +157,7 @@ export function ServiceTab({
                     : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15 hover:border-[#D48394]'
                 }`}
               >
-                {prof === 'mae' ? 'Mãe (Ginna)' : prof === 'mary' ? 'Mary' : 'Manicure'}
+                {prof === 'mae' ? 'Gina' : prof === 'mary' ? 'Mary' : 'Manicure'}
               </button>
             );
           })}
@@ -279,7 +279,7 @@ export function ServiceTab({
           </div>
           <div>
             <label htmlFor="service-price" className="text-xs font-semibold text-[#1C191D]/70 block mb-1">
-              Valor R$ (opcional — Mãe define depois)
+              Valor R$ (opcional — Gina define depois)
               {hasBabyliss ? ` → ${formatBRL(totalValue)}` : ''}
             </label>
             <input
@@ -356,7 +356,7 @@ export function ServiceTab({
           <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF6F4] border border-[#1C191D]/10">
             <span className="text-sm font-semibold text-[#1C191D]/70">Valor do atendimento</span>
             <span className="text-base sm:text-xl font-extrabold text-[#1C191D]">
-              {totalValue > 0 ? formatBRL(totalValue) : 'A definir pela Mãe'}
+              {totalValue > 0 ? formatBRL(totalValue) : 'A definir pela Gina'}
             </span>
           </div>
 

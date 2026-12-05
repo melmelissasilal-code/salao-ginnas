@@ -113,7 +113,7 @@ export interface DashboardMetrics {
 }
 
 export const PROFESSIONAL_LABELS: Record<Professional, string> = {
-  mae: 'Mãe (Ginna)',
+  mae: 'Gina',
   mary: 'Mary',
   manicure: 'Manicure (Temp.)',
 };
@@ -129,7 +129,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   compra_cabelo: 'Compra de Cabelo',
   conta_salao: 'Conta do Salão',
   repasse_equipe: 'Repasse Equipe',
-  retirada_pessoal: 'Retirada Pessoal (Mãe)',
+  retirada_pessoal: 'Retirada Pessoal (Gina)',
 };
 
 export const PERIOD_LABELS: Record<PeriodFilter, string> = {

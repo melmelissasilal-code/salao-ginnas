@@ -186,7 +186,7 @@ export function OwnerDashboardTab({
           <Lock className="w-7 h-7" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-lg font-extrabold text-[#1C191D]">Dashboard da Mãe</h2>
+          <h2 className="text-lg font-extrabold text-[#1C191D]">Dashboard da Gina</h2>
           <p className="text-xs text-[#1C191D]/70">
             Área exclusiva da proprietária. Digite o PIN para ver faturamento, lucros e retiradas.
           </p>
@@ -368,7 +368,7 @@ export function OwnerDashboardTab({
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-[#D48394]/40 space-y-1">
-          <span className="text-xs font-semibold text-[#D48394]">Retiradas da Mãe</span>
+          <span className="text-xs font-semibold text-[#D48394]">Retiradas da Gina</span>
           <p className="text-lg font-extrabold text-[#D48394]">
             -{formatBRL(metrics.personalWithdrawals)}
           </p>
@@ -414,7 +414,7 @@ export function OwnerDashboardTab({
               ['todos', 'Todos'],
               ['sem_valor', `Sem valor (${pendingPricingCount})`],
               ['mary', 'Mary'],
-              ['mae', 'Mãe'],
+              ['mae', 'Gina'],
               ['manicure', 'Manicure'],
             ] as Array<[AccountsFilter, string]>
           ).map(([key, label]) => (

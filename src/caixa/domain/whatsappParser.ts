@@ -102,7 +102,7 @@ function detectTypeAndExpenseCategory(normBody: string): {
 
   if (isExpense) {
     let expenseCategory: ExpenseCategory = 'produto_material';
-    if (/\b(retirada|pessoal|mae|ginna)\b/.test(normBody)) {
+    if (/\b(retirada|pessoal|mae|gina|ginna)\b/.test(normBody)) {
       expenseCategory = 'retirada_pessoal';
     } else if (/\b(cabelo|mega)\b/.test(normBody)) {
       expenseCategory = 'compra_cabelo';

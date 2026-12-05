@@ -41,7 +41,7 @@ export function formatClosingReport(metrics: DashboardMetrics, period: PeriodFil
     `💰 Faturamento Bruto: *${formatBRL(metrics.totalRevenue)}*`,
     ``,
     `📉 Saídas do Salão: -${formatBRL(metrics.operationalExpenses)}`,
-    `👛 Retiradas Pessoais (Mãe): -${formatBRL(metrics.personalWithdrawals)}`,
+    `👛 Retiradas Pessoais (Gina): -${formatBRL(metrics.personalWithdrawals)}`,
     `✅ *Saldo Líquido Real do Salão: ${formatBRL(metrics.netSalonBalance)}*`,
     ``,
     `👩‍🎨 *Por Profissional:*`,

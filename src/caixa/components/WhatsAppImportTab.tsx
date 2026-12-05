@@ -67,7 +67,7 @@ export function WhatsAppImportTab({ onImportBatch, onNotify }: WhatsAppImportTab
       setDrafts([]);
       onNotify(
         'success',
-        `${inputs.length} registro(s) importado(s)! Se algum estiver sem preço, a Mãe define no painel dela.`
+        `${inputs.length} registro(s) importado(s)! Se algum estiver sem preço, a Gina define no painel dela.`
       );
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Erro ao importar mensagens.');
@@ -95,7 +95,7 @@ export function WhatsAppImportTab({ onImportBatch, onNotify }: WhatsAppImportTab
           rows={5}
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
-          placeholder={'Cole aqui as mensagens copiadas do grupo.\nExemplo:\n[05/12 14:20] Mary: escova medio + babyliss 60+20 pix\n[05/12 15:10] Ginna: paguei 45 de água dinheiro'}
+          placeholder={'Cole aqui as mensagens copiadas do grupo.\nExemplo:\n[05/12 14:20] Mary: escova medio + babyliss 60+20 pix\n[05/12 15:10] Gina: paguei 45 de água dinheiro'}
           className="w-full p-3.5 rounded-xl bg-[#FAF6F4] border border-[#1C191D]/20 text-sm leading-relaxed"
         />
 
