@@ -141,9 +141,7 @@ export function computeDashboardMetrics(
       tx.type === 'entrada_servico'
         ? tx.commissionAmount !== undefined
           ? safeNumber(tx.commissionAmount, 0)
-          : prof === 'manicure'
-            ? round2(amount * 0.5)
-            : 0
+          : 0
         : 0;
     const salonShare =
       tx.salonShare !== undefined

@@ -52,6 +52,7 @@ export function CaixaApp() {
   const [services, setServices] = useState<SalonServiceItem[]>(DEFAULT_SERVICES);
   const [clients, setClients] = useState<Client[]>([]);
   const [packages, setPackages] = useState<ClientPackage[]>([]);
+  const [offlineFallback, setOfflineFallback] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
@@ -107,6 +108,7 @@ export function CaixaApp() {
       setServices(snapshot.services);
       setClients(snapshot.clients);
       setPackages(snapshot.packages);
+      setOfflineFallback(snapshot.offlineFallback);
     } catch (err) {
       notify('error', err instanceof Error ? err.message : 'Falha ao carregar dados.');
     } finally {
@@ -145,6 +147,7 @@ export function CaixaApp() {
   const handleSaveTransaction = async (input: NewTransactionInput) => {
     const saved = await storageService.addTransaction(input);
     setTransactions((prev) => [saved, ...prev]);
+    setOfflineFallback(storageService.offlineFallback);
     if (saved.type === 'entrada_servico' || saved.type === 'entrada_produto') {
       syncClientSilently(saved.clientName, saved.date);
     }
@@ -263,15 +266,22 @@ export function CaixaApp() {
 
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                storageService.mode === 'supabase'
+                storageService.mode === 'supabase' && !offlineFallback
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
-                  : 'bg-white/10 text-[#D8B27A] border-[#D8B27A]/30'
+                  : storageService.mode === 'supabase' && offlineFallback
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                    : 'bg-white/10 text-[#D8B27A] border-[#D8B27A]/30'
               }`}
             >
-              {storageService.mode === 'supabase' ? (
+              {storageService.mode === 'supabase' && !offlineFallback ? (
                 <>
                   <Cloud className="w-3.5 h-3.5" />
                   Nuvem
+                </>
+              ) : storageService.mode === 'supabase' && offlineFallback ? (
+                <>
+                  <HardDrive className="w-3.5 h-3.5" />
+                  Cache Offline
                 </>
               ) : (
                 <>
@@ -295,6 +305,15 @@ export function CaixaApp() {
 
       {/* Conteúdo principal */}
       <main className="max-w-2xl mx-auto px-3 sm:px-4 py-4">
+        {offlineFallback && (
+          <div className="mb-3 bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs text-amber-900 flex items-start gap-2">
+            <HardDrive className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+            <div>
+              <strong>Supabase indisponível no momento:</strong> você está vendo o último cache
+              local salvo neste aparelho e novos lançamentos ficam guardados aqui sem perder nada.
+            </div>
+          </div>
+        )}
         {loading ? (
           <div className="bg-white rounded-2xl p-6 text-center text-sm font-semibold text-[#1C191D]/70 border border-[#1C191D]/10">
             Carregando registros...

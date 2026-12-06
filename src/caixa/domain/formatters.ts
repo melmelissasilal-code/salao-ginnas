@@ -58,7 +58,7 @@ export function formatClosingReport(
     `✅ *Saldo Líquido Real do Salão: ${formatBRL(metrics.netSalonBalance)}*`,
     ...(metrics.pendingManicureTransfer > 0
       ? [
-          `💅 Repasse pendente Manicure: -${formatBRL(metrics.pendingManicureTransfer)} | Livre após repasse: *${formatBRL(metrics.availableSalonBalance)}*`,
+          `💸 Repasse pendente Equipe: -${formatBRL(metrics.pendingManicureTransfer)} | Livre após repasse: *${formatBRL(metrics.availableSalonBalance)}*`,
         ]
       : []),
     ``,

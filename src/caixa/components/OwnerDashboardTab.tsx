@@ -159,9 +159,9 @@ export function OwnerDashboardTab({
       await onSaveTransaction({
         date: getLocalDateISO(),
         type: 'saida',
-        description: `Repasse Manicure (${PERIOD_LABELS[period]})`,
+        description: `Repasse Equipe (${PERIOD_LABELS[period]})`,
         amount: metrics.pendingManicureTransfer,
-        professional: 'manicure',
+        professional: 'outro',
         paymentMethod: 'pix',
         expenseCategory: 'repasse_equipe',
         source: 'balcao',
@@ -410,7 +410,7 @@ export function OwnerDashboardTab({
           <div className="bg-[#D8B27A]/15 border border-[#D8B27A]/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div>
               <span className="text-[#D8B27A] font-bold block">
-                Repasse pendente Manicure: {formatBRL(metrics.pendingManicureTransfer)}
+                Repasse pendente Equipe: {formatBRL(metrics.pendingManicureTransfer)}
               </span>
               <span className="text-white/85">
                 Livre do salão após repasse: <strong>{formatBRL(metrics.availableSalonBalance)}</strong>
@@ -677,7 +677,7 @@ export function OwnerDashboardTab({
                 <p className="text-sm font-bold text-[#1C191D]">{p.label}</p>
                 <p className="text-xs text-[#1C191D]/65">
                   {p.count} atendimento(s)
-                  {p.commissionTotal > 0 || p.professional === 'manicure'
+                  {p.commissionTotal > 0
                     ? ` · Salão: ${formatBRL(p.salonShare)} · Repasse: ${formatBRL(p.commissionTotal)}`
                     : ''}
                 </p>

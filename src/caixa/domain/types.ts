@@ -255,7 +255,8 @@ export interface DashboardMetrics {
 export const PROFESSIONAL_LABELS: Record<string, string> = {
   gina: 'Gina',
   mary: 'Mary',
-  manicure: 'Manicure (Temp.)',
+  outro: 'Outro',
+  manicure: 'Outro',
 };
 
 export const PAYMENT_LABELS: Record<PaymentMethod, string> = {

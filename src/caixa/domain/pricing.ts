@@ -105,16 +105,12 @@ export interface CommissionResult {
 
 export function calculateCommission(
   total: number,
-  professional: Professional,
+  _professional: Professional,
   commissionRate?: number
 ): CommissionResult {
   const safeTotal = Math.max(0, round2(total));
   const resolvedRate =
-    commissionRate !== undefined
-      ? safeNumber(commissionRate, 0)
-      : professional === 'manicure'
-        ? 50
-        : 0;
+    commissionRate !== undefined ? safeNumber(commissionRate, 0) : 0;
 
   const clampedRate = Math.min(100, Math.max(0, resolvedRate));
   if (clampedRate === 0) {

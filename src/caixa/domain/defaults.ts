@@ -51,9 +51,9 @@ export const DEFAULT_PROFESSIONALS: SalonProfessional[] = [
   {
     id: '00000000-0000-4000-8100-000000000003',
     salonId: DEFAULT_SALON_ID,
-    slug: 'manicure',
-    name: 'Manicure (Temp.)',
-    defaultCommissionRate: 50,
+    slug: 'outro',
+    name: 'Outro',
+    defaultCommissionRate: 0,
     isOwner: false,
     active: true,
     sortOrder: 3,

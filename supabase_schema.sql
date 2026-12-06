@@ -96,8 +96,12 @@ insert into public.professionals (id, salon_id, slug, name, default_commission_r
 values
   ('00000000-0000-4000-8100-000000000001', '00000000-0000-4000-8000-000000000001', 'gina', 'Gina', 0, true, true, 1),
   ('00000000-0000-4000-8100-000000000002', '00000000-0000-4000-8000-000000000001', 'mary', 'Mary', 0, false, true, 2),
-  ('00000000-0000-4000-8100-000000000003', '00000000-0000-4000-8000-000000000001', 'manicure', 'Manicure (Temp.)', 50, false, true, 3)
+  ('00000000-0000-4000-8100-000000000003', '00000000-0000-4000-8000-000000000001', 'outro', 'Outro', 0, false, true, 3)
 on conflict (id) do nothing;
+
+update public.professionals
+set slug = 'outro', name = 'Outro', default_commission_rate = 0
+where id = '00000000-0000-4000-8100-000000000003' and slug = 'manicure';
 
 -- 4. Catálogo Dinâmico de Serviços
 create table if not exists public.services (

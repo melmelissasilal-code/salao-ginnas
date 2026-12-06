@@ -522,6 +522,47 @@ export interface CaixaSnapshot {
   bills: Bill[];
   cashClosings: CashClosing[];
   schemaPendingMigration: boolean;
+  offlineFallback: boolean;
+}
+
+function isUnavailableError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  return (
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('timeout') ||
+    msg.includes('aborted') ||
+    msg.includes('load failed') ||
+    msg.includes('connection') ||
+    msg.includes('offline') ||
+    msg.includes('unavailable') ||
+    msg.includes('paused') ||
+    msg.includes('cors') ||
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('503') ||
+    msg.includes('504') ||
+    msg.includes('540')
+  );
+}
+
+async function withTimeout<T>(promise: PromiseLike<T>, ms = 9000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timeout ao conectar no Supabase.')), ms);
+    Promise.resolve(promise).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
 }
 
 export type NewTransactionInput = Omit<Transaction, 'id' | 'createdAt'>;
@@ -539,6 +580,8 @@ class HybridStorageService {
   public readonly mode: StorageMode = supabase ? 'supabase' : 'local';
   private salonId: string = DEFAULT_SALON_ID;
   public schemaPendingMigration: boolean = false;
+  public offlineFallback: boolean = false;
+  public lastSyncError: string | null = null;
 
   setSalonId(id: string): void {
     if (id && id.trim()) {
@@ -560,6 +603,17 @@ class HybridStorageService {
     let professionals = readLocalList<SalonProfessional>(LS_KEYS.professionals);
     if (professionals.length === 0) {
       professionals = DEFAULT_PROFESSIONALS.map((p) => ({ ...p, salonId: this.salonId }));
+      writeLocalList(LS_KEYS.professionals, professionals);
+    } else if (
+      professionals.some(
+        (p) => p.id === '00000000-0000-4000-8100-000000000003' && p.slug === 'manicure'
+      )
+    ) {
+      professionals = professionals.map((p) =>
+        p.id === '00000000-0000-4000-8100-000000000003' && p.slug === 'manicure'
+          ? { ...p, slug: 'outro', name: 'Outro', defaultCommissionRate: 0 }
+          : p
+      );
       writeLocalList(LS_KEYS.professionals, professionals);
     }
 
@@ -585,128 +639,26 @@ class HybridStorageService {
     return { salon, professionals, services, clients, packages, bills, cashClosings };
   }
 
-  async loadAll(): Promise<CaixaSnapshot> {
-    if (this.client) {
-      const [
-        txRes,
-        prodRes,
-        cupRes,
-        salonRes,
-        profRes,
-        svcRes,
-        clientRes,
-        pkgRes,
-        billRes,
-        closingRes,
-      ] = await Promise.all([
-        this.client
-          .from('transactions')
-          .select('*')
-          .order('date', { ascending: false })
-          .order('created_at', { ascending: false }),
-        this.client.from('products').select('*').order('name', { ascending: true }),
-        this.client.from('cupons').select('*').order('created_at', { ascending: false }),
-        this.client.from('salons').select('*').eq('id', this.salonId).maybeSingle(),
-        this.client
-          .from('professionals')
-          .select('*')
-          .eq('salon_id', this.salonId)
-          .order('sort_order', { ascending: true }),
-        this.client
-          .from('services')
-          .select('*')
-          .eq('salon_id', this.salonId)
-          .order('sort_order', { ascending: true }),
-        this.client
-          .from('clients')
-          .select('*')
-          .eq('salon_id', this.salonId)
-          .order('name', { ascending: true }),
-        this.client
-          .from('client_packages')
-          .select('*')
-          .eq('salon_id', this.salonId)
-          .order('created_at', { ascending: false }),
-        this.client
-          .from('bills')
-          .select('*')
-          .eq('salon_id', this.salonId)
-          .order('due_date', { ascending: true }),
-        this.client
-          .from('cash_closings')
-          .select('*')
-          .eq('salon_id', this.salonId)
-          .order('date', { ascending: false })
-          .order('created_at', { ascending: false }),
-      ]);
-
-      if (txRes.error) throw new Error(`Erro ao carregar transações: ${txRes.error.message}`);
-      if (prodRes.error) throw new Error(`Erro ao carregar produtos: ${prodRes.error.message}`);
-      if (cupRes.error) throw new Error(`Erro ao carregar cupons: ${cupRes.error.message}`);
-
-      const newTablesMissing =
-        Boolean(salonRes.error) ||
-        Boolean(profRes.error) ||
-        Boolean(svcRes.error) ||
-        Boolean(clientRes.error) ||
-        Boolean(pkgRes.error) ||
-        Boolean(billRes.error) ||
-        Boolean(closingRes.error);
-
-      this.schemaPendingMigration = newTablesMissing;
-
-      const localFallback = this.readOrInitLocalCatalog();
-
-      const salon =
-        !salonRes.error && salonRes.data
-          ? fromDbSalon(salonRes.data as DbSalonRow)
-          : localFallback.salon;
-
-      const professionals =
-        !profRes.error && Array.isArray(profRes.data) && profRes.data.length > 0
-          ? (profRes.data as DbProfessionalRow[]).map(fromDbProfessional)
-          : localFallback.professionals;
-
-      const services =
-        !svcRes.error && Array.isArray(svcRes.data) && svcRes.data.length > 0
-          ? (svcRes.data as DbServiceRow[]).map(fromDbService)
-          : localFallback.services;
-
-      const clients =
-        !clientRes.error && Array.isArray(clientRes.data)
-          ? (clientRes.data as DbClientRow[]).map(fromDbClient)
-          : localFallback.clients;
-
-      const packages =
-        !pkgRes.error && Array.isArray(pkgRes.data)
-          ? (pkgRes.data as DbPackageRow[]).map(fromDbPackage)
-          : localFallback.packages;
-
-      const bills =
-        !billRes.error && Array.isArray(billRes.data)
-          ? (billRes.data as DbBillRow[]).map(fromDbBill)
-          : localFallback.bills;
-
-      const cashClosings =
-        !closingRes.error && Array.isArray(closingRes.data)
-          ? (closingRes.data as DbCashClosingRow[]).map(fromDbCashClosing)
-          : localFallback.cashClosings;
-
-      return {
-        transactions: (txRes.data as DbTransactionRow[]).map(fromDbTransaction),
-        products: (prodRes.data as DbProductRow[]).map(fromDbProduct),
-        cupons: (cupRes.data as DbCouponRow[]).map(fromDbCoupon),
-        salon,
-        professionals,
-        services,
-        clients,
-        packages,
-        bills,
-        cashClosings,
-        schemaPendingMigration: newTablesMissing,
-      };
+  private cacheSnapshotToLocal(
+    snapshot: Omit<CaixaSnapshot, 'schemaPendingMigration' | 'offlineFallback'>
+  ): void {
+    try {
+      writeLocalList(LS_KEYS.transactions, snapshot.transactions);
+      writeLocalList(LS_KEYS.products, snapshot.products);
+      writeLocalList(LS_KEYS.cupons, snapshot.cupons);
+      writeLocalItem(LS_KEYS.salon, snapshot.salon);
+      writeLocalList(LS_KEYS.professionals, snapshot.professionals);
+      writeLocalList(LS_KEYS.services, snapshot.services);
+      writeLocalList(LS_KEYS.clients, snapshot.clients);
+      writeLocalList(LS_KEYS.packages, snapshot.packages);
+      writeLocalList(LS_KEYS.bills, snapshot.bills);
+      writeLocalList(LS_KEYS.cashClosings, snapshot.cashClosings);
+    } catch {
+      // Ignora erro de quota ao espelhar cache local
     }
+  }
 
+  private loadLocalSnapshot(offlineFallback: boolean): CaixaSnapshot {
     const transactions = readLocalList<Transaction>(LS_KEYS.transactions)
       .map((tx) => ({
         ...tx,
@@ -734,7 +686,152 @@ class HybridStorageService {
       bills,
       cashClosings,
       schemaPendingMigration: false,
+      offlineFallback,
     };
+  }
+
+  async loadAll(): Promise<CaixaSnapshot> {
+    if (this.client) {
+      try {
+        const [
+          txRes,
+          prodRes,
+          cupRes,
+          salonRes,
+          profRes,
+          svcRes,
+          clientRes,
+          pkgRes,
+          billRes,
+          closingRes,
+        ] = await withTimeout(
+          Promise.all([
+            this.client
+              .from('transactions')
+              .select('*')
+              .order('date', { ascending: false })
+              .order('created_at', { ascending: false }),
+            this.client.from('products').select('*').order('name', { ascending: true }),
+            this.client.from('cupons').select('*').order('created_at', { ascending: false }),
+            this.client.from('salons').select('*').eq('id', this.salonId).maybeSingle(),
+            this.client
+              .from('professionals')
+              .select('*')
+              .eq('salon_id', this.salonId)
+              .order('sort_order', { ascending: true }),
+            this.client
+              .from('services')
+              .select('*')
+              .eq('salon_id', this.salonId)
+              .order('sort_order', { ascending: true }),
+            this.client
+              .from('clients')
+              .select('*')
+              .eq('salon_id', this.salonId)
+              .order('name', { ascending: true }),
+            this.client
+              .from('client_packages')
+              .select('*')
+              .eq('salon_id', this.salonId)
+              .order('created_at', { ascending: false }),
+            this.client
+              .from('bills')
+              .select('*')
+              .eq('salon_id', this.salonId)
+              .order('due_date', { ascending: true }),
+            this.client
+              .from('cash_closings')
+              .select('*')
+              .eq('salon_id', this.salonId)
+              .order('date', { ascending: false })
+              .order('created_at', { ascending: false }),
+          ])
+        );
+
+        if (txRes.error) throw new Error(`Erro ao carregar transações: ${txRes.error.message}`);
+        if (prodRes.error) throw new Error(`Erro ao carregar produtos: ${prodRes.error.message}`);
+        if (cupRes.error) throw new Error(`Erro ao carregar cupons: ${cupRes.error.message}`);
+
+        const newTablesMissing =
+          Boolean(salonRes.error) ||
+          Boolean(profRes.error) ||
+          Boolean(svcRes.error) ||
+          Boolean(clientRes.error) ||
+          Boolean(pkgRes.error) ||
+          Boolean(billRes.error) ||
+          Boolean(closingRes.error);
+
+        this.schemaPendingMigration = newTablesMissing;
+
+        const localFallback = this.readOrInitLocalCatalog();
+
+        const salon =
+          !salonRes.error && salonRes.data
+            ? fromDbSalon(salonRes.data as DbSalonRow)
+            : localFallback.salon;
+
+        const professionals =
+          !profRes.error && Array.isArray(profRes.data) && profRes.data.length > 0
+            ? (profRes.data as DbProfessionalRow[]).map(fromDbProfessional)
+            : localFallback.professionals;
+
+        const services =
+          !svcRes.error && Array.isArray(svcRes.data) && svcRes.data.length > 0
+            ? (svcRes.data as DbServiceRow[]).map(fromDbService)
+            : localFallback.services;
+
+        const clients =
+          !clientRes.error && Array.isArray(clientRes.data)
+            ? (clientRes.data as DbClientRow[]).map(fromDbClient)
+            : localFallback.clients;
+
+        const packages =
+          !pkgRes.error && Array.isArray(pkgRes.data)
+            ? (pkgRes.data as DbPackageRow[]).map(fromDbPackage)
+            : localFallback.packages;
+
+        const bills =
+          !billRes.error && Array.isArray(billRes.data)
+            ? (billRes.data as DbBillRow[]).map(fromDbBill)
+            : localFallback.bills;
+
+        const cashClosings =
+          !closingRes.error && Array.isArray(closingRes.data)
+            ? (closingRes.data as DbCashClosingRow[]).map(fromDbCashClosing)
+            : localFallback.cashClosings;
+
+        const snapshotData = {
+          transactions: (txRes.data as DbTransactionRow[]).map(fromDbTransaction),
+          products: (prodRes.data as DbProductRow[]).map(fromDbProduct),
+          cupons: (cupRes.data as DbCouponRow[]).map(fromDbCoupon),
+          salon,
+          professionals,
+          services,
+          clients,
+          packages,
+          bills,
+          cashClosings,
+        };
+
+        this.offlineFallback = false;
+        this.lastSyncError = null;
+        this.cacheSnapshotToLocal(snapshotData);
+
+        return {
+          ...snapshotData,
+          schemaPendingMigration: newTablesMissing,
+          offlineFallback: false,
+        };
+      } catch (err) {
+        this.offlineFallback = true;
+        this.lastSyncError = err instanceof Error ? err.message : 'Supabase indisponível.';
+        return this.loadLocalSnapshot(true);
+      }
+    }
+
+    this.offlineFallback = false;
+    this.lastSyncError = null;
+    return this.loadLocalSnapshot(false);
   }
 
   async addTransaction(input: NewTransactionInput): Promise<Transaction> {
@@ -755,13 +852,27 @@ class HybridStorageService {
     };
 
     if (this.client) {
-      const { data, error } = await this.client
-        .from('transactions')
-        .insert(toDbTransaction(tx, this.salonId, !this.schemaPendingMigration))
-        .select()
-        .single();
-      if (error) throw new Error(`Erro ao salvar lançamento: ${error.message}`);
-      return fromDbTransaction(data as DbTransactionRow);
+      try {
+        const { data, error } = await withTimeout(
+          this.client
+            .from('transactions')
+            .insert(toDbTransaction(tx, this.salonId, !this.schemaPendingMigration))
+            .select()
+            .single()
+        );
+        if (error) throw new Error(`Erro ao salvar lançamento: ${error.message}`);
+        const saved = fromDbTransaction(data as DbTransactionRow);
+        this.offlineFallback = false;
+        const list = readLocalList<Transaction>(LS_KEYS.transactions);
+        writeLocalList(LS_KEYS.transactions, [saved, ...list.filter((t) => t.id !== saved.id)]);
+        return saved;
+      } catch (err) {
+        if (!this.offlineFallback && !isUnavailableError(err)) {
+          throw err;
+        }
+        this.offlineFallback = true;
+        this.lastSyncError = err instanceof Error ? err.message : 'Supabase indisponível.';
+      }
     }
 
     const list = readLocalList<Transaction>(LS_KEYS.transactions);
@@ -791,12 +902,27 @@ class HybridStorageService {
     });
 
     if (this.client) {
-      const { data, error } = await this.client
-        .from('transactions')
-        .insert(txs.map((tx) => toDbTransaction(tx, this.salonId, !this.schemaPendingMigration)))
-        .select();
-      if (error) throw new Error(`Erro ao importar lote: ${error.message}`);
-      return (data as DbTransactionRow[]).map(fromDbTransaction);
+      try {
+        const { data, error } = await withTimeout(
+          this.client
+            .from('transactions')
+            .insert(txs.map((tx) => toDbTransaction(tx, this.salonId, !this.schemaPendingMigration)))
+            .select()
+        );
+        if (error) throw new Error(`Erro ao importar lote: ${error.message}`);
+        const saved = (data as DbTransactionRow[]).map(fromDbTransaction);
+        this.offlineFallback = false;
+        const savedIds = new Set(saved.map((item) => item.id));
+        const list = readLocalList<Transaction>(LS_KEYS.transactions);
+        writeLocalList(LS_KEYS.transactions, [...saved, ...list.filter((t) => !savedIds.has(t.id))]);
+        return saved;
+      } catch (err) {
+        if (!this.offlineFallback && !isUnavailableError(err)) {
+          throw err;
+        }
+        this.offlineFallback = true;
+        this.lastSyncError = err instanceof Error ? err.message : 'Supabase indisponível.';
+      }
     }
 
     const list = readLocalList<Transaction>(LS_KEYS.transactions);
@@ -811,15 +937,24 @@ class HybridStorageService {
     >
   ): Promise<Transaction> {
     let existing: Transaction | undefined;
-    if (this.client) {
-      const { data, error } = await this.client
-        .from('transactions')
-        .select('*')
-        .eq('id', id)
-        .single();
-      if (error || !data) throw new Error('Atendimento não encontrado.');
-      existing = fromDbTransaction(data as DbTransactionRow);
+    let useLocalFallback = false;
+    if (this.client && !this.offlineFallback) {
+      try {
+        const { data, error } = await withTimeout(
+          this.client.from('transactions').select('*').eq('id', id).single()
+        );
+        if (error || !data) throw new Error('Atendimento não encontrado.');
+        existing = fromDbTransaction(data as DbTransactionRow);
+      } catch (err) {
+        if (!isUnavailableError(err)) throw err;
+        this.offlineFallback = true;
+        useLocalFallback = true;
+      }
     } else {
+      useLocalFallback = Boolean(this.client && this.offlineFallback);
+    }
+
+    if (!existing) {
       const localList = readLocalList<Transaction>(LS_KEYS.transactions);
       existing = localList.find((t) => t.id === id);
       if (existing) {
@@ -850,24 +985,37 @@ class HybridStorageService {
           )
         : existing.profit;
 
-    if (this.client) {
-      const { data, error } = await this.client
-        .from('transactions')
-        .update({
-          amount: nextAmount,
-          payment_method: nextPayment,
-          description: nextDescription,
-          client_name: nextClient ?? null,
-          commission_rate: commission.commissionRate,
-          commission_amount: commission.commissionAmount,
-          salon_share: commission.salonShare,
-          profit: nextProfit ?? null,
-        })
-        .eq('id', id)
-        .select()
-        .single();
-      if (error) throw new Error(`Erro ao atualizar atendimento: ${error.message}`);
-      return fromDbTransaction(data as DbTransactionRow);
+    if (this.client && !useLocalFallback) {
+      try {
+        const { data, error } = await withTimeout(
+          this.client
+            .from('transactions')
+            .update({
+              amount: nextAmount,
+              payment_method: nextPayment,
+              description: nextDescription,
+              client_name: nextClient ?? null,
+              commission_rate: commission.commissionRate,
+              commission_amount: commission.commissionAmount,
+              salon_share: commission.salonShare,
+              profit: nextProfit ?? null,
+            })
+            .eq('id', id)
+            .select()
+            .single()
+        );
+        if (error) throw new Error(`Erro ao atualizar atendimento: ${error.message}`);
+        const saved = fromDbTransaction(data as DbTransactionRow);
+        const list = readLocalList<Transaction>(LS_KEYS.transactions);
+        writeLocalList(
+          LS_KEYS.transactions,
+          list.map((t) => (t.id === id ? saved : t))
+        );
+        return saved;
+      } catch (err) {
+        if (!isUnavailableError(err)) throw err;
+        this.offlineFallback = true;
+      }
     }
 
     const updated: Transaction = {
@@ -891,10 +1039,16 @@ class HybridStorageService {
   }
 
   async deleteTransaction(id: string): Promise<void> {
-    if (this.client) {
-      const { error } = await this.client.from('transactions').delete().eq('id', id);
-      if (error) throw new Error(`Erro ao excluir lançamento: ${error.message}`);
-      return;
+    if (this.client && !this.offlineFallback) {
+      try {
+        const { error } = await withTimeout(
+          this.client.from('transactions').delete().eq('id', id)
+        );
+        if (error) throw new Error(`Erro ao excluir lançamento: ${error.message}`);
+      } catch (err) {
+        if (!isUnavailableError(err)) throw err;
+        this.offlineFallback = true;
+      }
     }
 
     const list = readLocalList<Transaction>(LS_KEYS.transactions);
@@ -1097,14 +1251,24 @@ class HybridStorageService {
       createdAt: new Date().toISOString(),
     };
 
-    if (this.client) {
-      const { data, error } = await this.client
-        .from('cupons')
-        .insert(toDbCoupon(coupon, this.salonId, !this.schemaPendingMigration))
-        .select()
-        .single();
-      if (error) throw new Error(`Erro ao salvar cupom: ${error.message}`);
-      return fromDbCoupon(data as DbCouponRow);
+    if (this.client && !this.offlineFallback) {
+      try {
+        const { data, error } = await withTimeout(
+          this.client
+            .from('cupons')
+            .insert(toDbCoupon(coupon, this.salonId, !this.schemaPendingMigration))
+            .select()
+            .single()
+        );
+        if (error) throw new Error(`Erro ao salvar cupom: ${error.message}`);
+        const saved = fromDbCoupon(data as DbCouponRow);
+        const list = readLocalList<RaffleCoupon>(LS_KEYS.cupons);
+        writeLocalList(LS_KEYS.cupons, [saved, ...list.filter((c) => c.id !== saved.id)]);
+        return saved;
+      } catch (err) {
+        if (!isUnavailableError(err)) throw err;
+        this.offlineFallback = true;
+      }
     }
 
     const list = readLocalList<RaffleCoupon>(LS_KEYS.cupons);
@@ -1379,48 +1543,66 @@ class HybridStorageService {
   async saveClient(input: SaveClientInput, existingId?: string): Promise<Client> {
     const now = new Date().toISOString();
 
-    if (this.client && !this.schemaPendingMigration) {
-      if (existingId) {
-        const { data, error } = await this.client
-          .from('clients')
-          .update({
-            name: input.name.trim(),
-            whatsapp: input.whatsapp?.trim() || null,
-            birth_date: input.birthDate?.trim() || null,
-            origin: input.origin ?? null,
-            hair_formula: input.hairFormula?.trim() || null,
-            mega_hair_notes: input.megaHairNotes?.trim() || null,
-            notes: input.notes?.trim() || null,
-            last_visit_date: input.lastVisitDate || null,
-            updated_at: now,
-          })
-          .eq('id', existingId)
-          .select()
-          .single();
-        if (error) throw new Error(`Erro ao atualizar cliente: ${error.message}`);
-        return fromDbClient(data as DbClientRow);
-      }
+    if (this.client && !this.schemaPendingMigration && !this.offlineFallback) {
+      try {
+        if (existingId) {
+          const { data, error } = await withTimeout(
+            this.client
+              .from('clients')
+              .update({
+                name: input.name.trim(),
+                whatsapp: input.whatsapp?.trim() || null,
+                birth_date: input.birthDate?.trim() || null,
+                origin: input.origin ?? null,
+                hair_formula: input.hairFormula?.trim() || null,
+                mega_hair_notes: input.megaHairNotes?.trim() || null,
+                notes: input.notes?.trim() || null,
+                last_visit_date: input.lastVisitDate || null,
+                updated_at: now,
+              })
+              .eq('id', existingId)
+              .select()
+              .single()
+          );
+          if (error) throw new Error(`Erro ao atualizar cliente: ${error.message}`);
+          const saved = fromDbClient(data as DbClientRow);
+          const list = readLocalList<Client>(LS_KEYS.clients);
+          writeLocalList(
+            LS_KEYS.clients,
+            list.map((c) => (c.id === saved.id ? saved : c))
+          );
+          return saved;
+        }
 
-      const { data, error } = await this.client
-        .from('clients')
-        .insert({
-          id: createId(),
-          salon_id: this.salonId,
-          name: input.name.trim(),
-          whatsapp: input.whatsapp?.trim() || null,
-          birth_date: input.birthDate?.trim() || null,
-          origin: input.origin ?? null,
-          hair_formula: input.hairFormula?.trim() || null,
-          mega_hair_notes: input.megaHairNotes?.trim() || null,
-          notes: input.notes?.trim() || null,
-          last_visit_date: input.lastVisitDate || null,
-          created_at: now,
-          updated_at: now,
-        })
-        .select()
-        .single();
-      if (error) throw new Error(`Erro ao cadastrar cliente: ${error.message}`);
-      return fromDbClient(data as DbClientRow);
+        const { data, error } = await withTimeout(
+          this.client
+            .from('clients')
+            .insert({
+              id: createId(),
+              salon_id: this.salonId,
+              name: input.name.trim(),
+              whatsapp: input.whatsapp?.trim() || null,
+              birth_date: input.birthDate?.trim() || null,
+              origin: input.origin ?? null,
+              hair_formula: input.hairFormula?.trim() || null,
+              mega_hair_notes: input.megaHairNotes?.trim() || null,
+              notes: input.notes?.trim() || null,
+              last_visit_date: input.lastVisitDate || null,
+              created_at: now,
+              updated_at: now,
+            })
+            .select()
+            .single()
+        );
+        if (error) throw new Error(`Erro ao cadastrar cliente: ${error.message}`);
+        const saved = fromDbClient(data as DbClientRow);
+        const list = readLocalList<Client>(LS_KEYS.clients);
+        writeLocalList(LS_KEYS.clients, [...list.filter((c) => c.id !== saved.id), saved]);
+        return saved;
+      } catch (err) {
+        if (!isUnavailableError(err)) throw err;
+        this.offlineFallback = true;
+      }
     }
 
     const list = readLocalList<Client>(LS_KEYS.clients);

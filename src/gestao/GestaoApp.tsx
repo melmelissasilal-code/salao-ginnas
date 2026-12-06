@@ -90,6 +90,7 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
   const [cashClosings, setCashClosings] = useState<CashClosing[]>([]);
 
   const [schemaPendingMigration, setSchemaPendingMigration] = useState<boolean>(false);
+  const [offlineFallback, setOfflineFallback] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
@@ -132,6 +133,7 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
       setBills(snapshot.bills);
       setCashClosings(snapshot.cashClosings);
       setSchemaPendingMigration(snapshot.schemaPendingMigration);
+      setOfflineFallback(snapshot.offlineFallback);
     } catch (err) {
       notify('error', err instanceof Error ? err.message : 'Falha ao carregar dados.');
     } finally {
@@ -402,15 +404,22 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
 
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                storageService.mode === 'supabase'
+                storageService.mode === 'supabase' && !offlineFallback
                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
-                  : 'bg-white/10 text-[#D8B27A] border-[#D8B27A]/30'
+                  : storageService.mode === 'supabase' && offlineFallback
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                    : 'bg-white/10 text-[#D8B27A] border-[#D8B27A]/30'
               }`}
             >
-              {storageService.mode === 'supabase' ? (
+              {storageService.mode === 'supabase' && !offlineFallback ? (
                 <>
                   <Cloud className="w-3.5 h-3.5" />
                   Nuvem
+                </>
+              ) : storageService.mode === 'supabase' && offlineFallback ? (
+                <>
+                  <HardDrive className="w-3.5 h-3.5" />
+                  Cache Offline
                 </>
               ) : (
                 <>
@@ -492,6 +501,16 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
         </aside>
 
         <main className="space-y-4 min-w-0">
+          {offlineFallback && (
+            <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+              <HardDrive className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+              <div>
+                <strong>Modo Cache Offline ativo:</strong> o Supabase não respondeu ou está em
+                pausa. A Gestão continua funcionando com o último snapshot salvo neste dispositivo.
+              </div>
+            </div>
+          )}
+
           {schemaPendingMigration && (
             <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />

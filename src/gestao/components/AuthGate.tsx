@@ -29,6 +29,10 @@ export function AuthGate({ children }: AuthGateProps) {
     }
 
     let mounted = true;
+    const timeoutId = window.setTimeout(() => {
+      if (mounted) setChecking(false);
+    }, 5000);
+
     void authService
       .getCurrentUser()
       .then((profile) => {
@@ -39,6 +43,9 @@ export function AuthGate({ children }: AuthGateProps) {
       })
       .catch(() => {
         if (mounted) setChecking(false);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
       });
 
     const unsubscribe = authService.onAuthStateChange((profile) => {
@@ -47,6 +54,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
     return () => {
       mounted = false;
+      window.clearTimeout(timeoutId);
       unsubscribe();
     };
   }, []);
@@ -63,7 +71,19 @@ export function AuthGate({ children }: AuthGateProps) {
       const profile = await authService.signIn(email, password);
       setUser(profile);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao entrar.');
+      const msg = err instanceof Error ? err.message : 'Falha ao entrar.';
+      const lower = msg.toLowerCase();
+      if (
+        lower.includes('fetch') ||
+        lower.includes('network') ||
+        lower.includes('timeout') ||
+        lower.includes('503') ||
+        lower.includes('504')
+      ) {
+        setError('Supabase indisponível no momento. Use a aba PIN (Backup/Offline) acima.');
+      } else {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -87,7 +107,11 @@ export function AuthGate({ children }: AuthGateProps) {
   };
 
   const handleSignOut = async () => {
-    await authService.signOut();
+    try {
+      await authService.signOut();
+    } catch {
+      // Permite sair mesmo se o Supabase estiver fora do ar
+    }
     setUser(null);
     setPinBypassed(false);
   };
@@ -167,36 +191,34 @@ export function AuthGate({ children }: AuthGateProps) {
           </div>
         </div>
 
-        {!isAuthRequired && (
-          <div className="grid grid-cols-2 gap-1.5 bg-[#FAF6F4] p-1 rounded-xl border border-[#1C191D]/10">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('email');
-                setError('');
-              }}
-              className={`min-h-[38px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
-                mode === 'email' ? 'bg-[#1C191D] text-white' : 'text-[#1C191D]/70'
-              }`}
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              Conta Supabase
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('pin');
-                setError('');
-              }}
-              className={`min-h-[38px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
-                mode === 'pin' ? 'bg-[#1C191D] text-white' : 'text-[#1C191D]/70'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              PIN Temporário
-            </button>
-          </div>
-        )}
+        <div className="grid grid-cols-2 gap-1.5 bg-[#FAF6F4] p-1 rounded-xl border border-[#1C191D]/10">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('email');
+              setError('');
+            }}
+            className={`min-h-[38px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
+              mode === 'email' ? 'bg-[#1C191D] text-white' : 'text-[#1C191D]/70'
+            }`}
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            Conta Supabase
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('pin');
+              setError('');
+            }}
+            className={`min-h-[38px] rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
+              mode === 'pin' ? 'bg-[#1C191D] text-white' : 'text-[#1C191D]/70'
+            }`}
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            PIN (Backup/Offline)
+          </button>
+        </div>
 
         {mode === 'email' ? (
           <form onSubmit={(e) => void handleEmailLogin(e)} className="space-y-3">
@@ -232,7 +254,7 @@ export function AuthGate({ children }: AuthGateProps) {
         ) : (
           <form onSubmit={(e) => void handlePinLogin(e)} className="space-y-3">
             <p className="text-xs text-[#1C191D]/70 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              Modo de transição: use o PIN temporário enquanto você ainda não criou os logins da Gina e da Mary no Supabase Auth.
+              Acesso rápido com PIN — continua funcionando mesmo se o Supabase estiver fora do ar ou em pausa.
             </p>
             <div>
               <label className="text-xs font-semibold text-[#1C191D]/70 block mb-1">

@@ -155,7 +155,7 @@ export function ServiceTab({
 
   const showCommissionBox = Boolean(
     selectedProfObj &&
-      (selectedProfObj.defaultCommissionRate > 0 || selectedProfObj.slug === 'manicure')
+      (selectedProfObj.defaultCommissionRate > 0 || selectedProfObj.slug === 'outro')
   );
 
   const handleSelectProfessional = (prof: SalonProfessional) => {
@@ -170,7 +170,7 @@ export function ServiceTab({
       calculateCommission(
         totalValue,
         professional,
-        showCommissionBox ? safeNumber(commissionRate, selectedProfObj?.defaultCommissionRate ?? 50) : 0
+        showCommissionBox ? safeNumber(commissionRate, selectedProfObj?.defaultCommissionRate ?? 0) : 0
       ),
     [totalValue, professional, commissionRate, showCommissionBox, selectedProfObj]
   );
@@ -287,11 +287,11 @@ export function ServiceTab({
         {showCommissionBox && (
           <div className="bg-[#FAF6F4] rounded-xl p-3 border border-[#D48394]/40 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <label htmlFor="manicure-rate" className="text-sm font-semibold text-[#1C191D]">
+              <label htmlFor="team-commission-rate" className="text-sm font-semibold text-[#1C191D]">
                 Repasse {selectedProfObj?.name || 'Equipe'} (%):
               </label>
               <input
-                id="manicure-rate"
+                id="team-commission-rate"
                 type="number"
                 inputMode="numeric"
                 min={0}

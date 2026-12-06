@@ -126,8 +126,8 @@ function detectProfessional(normSender: string, normBody: string): Professional 
   if (/\bmary\b/.test(normSender) || /\bmary\b/.test(normBody)) {
     return 'mary';
   }
-  if (/\b(manicure|unha|unhas|pe e mao|pedicure)\b/.test(combined)) {
-    return 'manicure';
+  if (/\b(outro|manicure|unha|unhas|pe e mao|pedicure)\b/.test(combined)) {
+    return 'outro';
   }
   return 'gina';
 }
