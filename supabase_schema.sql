@@ -100,9 +100,13 @@ create index if not exists idx_professionals_salon on public.professionals (salo
 insert into public.professionals (id, salon_id, slug, name, default_commission_rate, is_owner, active, sort_order)
 values
   ('00000000-0000-4000-8100-000000000001', '00000000-0000-4000-8000-000000000001', 'gina', 'Gina', 0, true, true, 1),
-  ('00000000-0000-4000-8100-000000000002', '00000000-0000-4000-8000-000000000001', 'mary', 'Mary', 0, false, true, 2),
+  ('00000000-0000-4000-8100-000000000002', '00000000-0000-4000-8000-000000000001', 'mary', 'Mary', 30, false, true, 2),
   ('00000000-0000-4000-8100-000000000003', '00000000-0000-4000-8000-000000000001', 'outro', 'Outro', 0, false, true, 3)
 on conflict (id) do nothing;
+
+update public.professionals
+set default_commission_rate = 30
+where id = '00000000-0000-4000-8100-000000000002' and default_commission_rate = 0;
 
 update public.professionals
 set slug = 'outro', name = 'Outro', default_commission_rate = 0

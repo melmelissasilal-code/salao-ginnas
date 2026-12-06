@@ -9,6 +9,7 @@ import {
 import {
   calculateCommission,
   calculateProductSale,
+  getDefaultCommissionRate,
   getLocalDateISO,
   round2,
   safeNumber,
@@ -606,14 +607,20 @@ class HybridStorageService {
       writeLocalList(LS_KEYS.professionals, professionals);
     } else if (
       professionals.some(
-        (p) => p.id === '00000000-0000-4000-8100-000000000003' && p.slug === 'manicure'
+        (p) =>
+          (p.id === '00000000-0000-4000-8100-000000000003' && p.slug === 'manicure') ||
+          (p.id === '00000000-0000-4000-8100-000000000002' && p.defaultCommissionRate === 0)
       )
     ) {
-      professionals = professionals.map((p) =>
-        p.id === '00000000-0000-4000-8100-000000000003' && p.slug === 'manicure'
-          ? { ...p, slug: 'outro', name: 'Outro', defaultCommissionRate: 0 }
-          : p
-      );
+      professionals = professionals.map((p) => {
+        if (p.id === '00000000-0000-4000-8100-000000000003' && p.slug === 'manicure') {
+          return { ...p, slug: 'outro', name: 'Outro', defaultCommissionRate: 0 };
+        }
+        if (p.id === '00000000-0000-4000-8100-000000000002' && p.defaultCommissionRate === 0) {
+          return { ...p, defaultCommissionRate: 30 };
+        }
+        return p;
+      });
       writeLocalList(LS_KEYS.professionals, professionals);
     }
 
@@ -837,7 +844,12 @@ class HybridStorageService {
   async addTransaction(input: NewTransactionInput): Promise<Transaction> {
     const commission =
       input.type === 'entrada_servico'
-        ? calculateCommission(input.amount, input.professional, input.commissionRate)
+        ? calculateCommission(
+            input.amount,
+            input.professional,
+            input.commissionRate,
+            input.description
+          )
         : { commissionRate: 0, commissionAmount: 0, salonShare: round2(input.amount) };
 
     const tx: Transaction = {
@@ -886,7 +898,12 @@ class HybridStorageService {
     const txs: Transaction[] = inputs.map((input, idx) => {
       const commission =
         input.type === 'entrada_servico'
-          ? calculateCommission(input.amount, input.professional, input.commissionRate)
+          ? calculateCommission(
+              input.amount,
+              input.professional,
+              input.commissionRate,
+              input.description
+            )
           : { commissionRate: 0, commissionAmount: 0, salonShare: round2(input.amount) };
 
       return {
@@ -970,11 +987,18 @@ class HybridStorageService {
       patch.description !== undefined ? patch.description.trim() : existing.description;
     const nextClient =
       patch.clientName !== undefined ? patch.clientName.trim() || undefined : existing.clientName;
-    const nextRate = patch.commissionRate ?? existing.commissionRate;
+    const nextRate =
+      patch.commissionRate !== undefined
+        ? patch.commissionRate
+        : existing.type === 'entrada_servico' &&
+            existing.professional.trim().toLowerCase() === 'mary' &&
+            safeNumber(existing.commissionRate, 0) === 0
+          ? getDefaultCommissionRate('mary', nextDescription)
+          : existing.commissionRate;
 
     const commission =
       existing.type === 'entrada_servico'
-        ? calculateCommission(nextAmount, existing.professional, nextRate)
+        ? calculateCommission(nextAmount, existing.professional, nextRate, nextDescription)
         : { commissionRate: 0, commissionAmount: 0, salonShare: nextAmount };
 
     const nextProfit =

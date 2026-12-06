@@ -11,6 +11,7 @@ import {
   calculateServiceTotal,
   formatBRL,
   formatDateBR,
+  getDefaultCommissionRate,
   getLocalDateISO,
   safeNumber,
 } from '../domain/pricing';
@@ -155,12 +156,25 @@ export function ServiceTab({
 
   const showCommissionBox = Boolean(
     selectedProfObj &&
-      (selectedProfObj.defaultCommissionRate > 0 || selectedProfObj.slug === 'outro')
+      (selectedProfObj.defaultCommissionRate > 0 ||
+        selectedProfObj.slug === 'mary' ||
+        selectedProfObj.slug === 'outro')
   );
+
+  useEffect(() => {
+    const nextRate = getDefaultCommissionRate(
+      professional,
+      selectedService,
+      selectedProfObj?.defaultCommissionRate
+    );
+    setCommissionRate(String(nextRate));
+  }, [professional, selectedService, selectedProfObj?.defaultCommissionRate]);
 
   const handleSelectProfessional = (prof: SalonProfessional) => {
     setProfessional(prof.slug);
-    setCommissionRate(String(prof.defaultCommissionRate));
+    setCommissionRate(
+      String(getDefaultCommissionRate(prof.slug, selectedService, prof.defaultCommissionRate))
+    );
   };
 
   const basePrice = Math.max(0, safeNumber(basePriceInput, 0));
@@ -170,9 +184,19 @@ export function ServiceTab({
       calculateCommission(
         totalValue,
         professional,
-        showCommissionBox ? safeNumber(commissionRate, selectedProfObj?.defaultCommissionRate ?? 0) : 0
+        showCommissionBox
+          ? safeNumber(
+              commissionRate,
+              getDefaultCommissionRate(
+                professional,
+                selectedService,
+                selectedProfObj?.defaultCommissionRate
+              )
+            )
+          : 0,
+        selectedService
       ),
-    [totalValue, professional, commissionRate, showCommissionBox, selectedProfObj]
+    [totalValue, professional, commissionRate, showCommissionBox, selectedService, selectedProfObj]
   );
 
   const todayServices = useMemo(
@@ -286,7 +310,7 @@ export function ServiceTab({
 
         {showCommissionBox && (
           <div className="bg-[#FAF6F4] rounded-xl p-3 border border-[#D48394]/40 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="team-commission-rate" className="text-sm font-semibold text-[#1C191D]">
                 Repasse {selectedProfObj?.name || 'Equipe'} (%):
               </label>
@@ -300,6 +324,11 @@ export function ServiceTab({
                 onChange={(e) => setCommissionRate(e.target.value)}
                 className="w-20 min-h-[44px] px-3 rounded-xl bg-white border border-[#1C191D]/20 text-center font-bold text-base"
               />
+              {professional === 'mary' && (
+                <span className="text-[11px] font-medium text-[#1C191D]/60">
+                  (Escova 50% · Demais 30%)
+                </span>
+              )}
             </div>
             <div className="text-xs sm:text-sm text-[#1C191D]/80 font-medium">
               Salão: <strong>{formatBRL(commissionInfo.salonShare)}</strong> · Repasse:{' '}

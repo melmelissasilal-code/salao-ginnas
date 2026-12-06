@@ -152,16 +152,24 @@ export function OwnerDashboardTab({
     }
   };
 
+  const commissionProfs = useMemo(
+    () => metrics.byProfessional.filter((p) => p.commissionTotal > 0),
+    [metrics.byProfessional]
+  );
+
   const handleRecordManicureTransfer = async () => {
     if (metrics.pendingManicureTransfer <= 0 || recordingTransfer) return;
     setRecordingTransfer(true);
+    const singleProf = commissionProfs.length === 1 ? commissionProfs[0] : null;
     try {
       await onSaveTransaction({
         date: getLocalDateISO(),
         type: 'saida',
-        description: `Repasse Equipe (${PERIOD_LABELS[period]})`,
+        description: singleProf
+          ? `Repasse ${singleProf.label} (${PERIOD_LABELS[period]})`
+          : `Repasse Equipe (${PERIOD_LABELS[period]})`,
         amount: metrics.pendingManicureTransfer,
-        professional: 'outro',
+        professional: singleProf ? singleProf.professional : 'outro',
         paymentMethod: 'pix',
         expenseCategory: 'repasse_equipe',
         source: 'balcao',
@@ -412,6 +420,11 @@ export function OwnerDashboardTab({
               <span className="text-[#D8B27A] font-bold block">
                 Repasse pendente Equipe: {formatBRL(metrics.pendingManicureTransfer)}
               </span>
+              {commissionProfs.length > 0 && (
+                <span className="text-white/75 text-[11px] block">
+                  {commissionProfs.map((p) => `${p.label}: ${formatBRL(p.commissionTotal)}`).join(' · ')}
+                </span>
+              )}
               <span className="text-white/85">
                 Livre do salão após repasse: <strong>{formatBRL(metrics.availableSalonBalance)}</strong>
               </span>

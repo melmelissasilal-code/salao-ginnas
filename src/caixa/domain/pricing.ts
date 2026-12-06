@@ -103,14 +103,47 @@ export interface CommissionResult {
   salonShare: number;
 }
 
+function normalizeCommissionDesc(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function getDefaultCommissionRate(
+  professional: Professional,
+  description = '',
+  configuredRate?: number
+): number {
+  const prof = professional.trim().toLowerCase();
+  if (prof === 'mary') {
+    const normDesc = normalizeCommissionDesc(description);
+    const isEscova = /\bescova\b/.test(normDesc);
+    const isChemicalOrMega =
+      /\b(botox|inteligente|progressiva|luzes|coloracao|cobertura|mega|manutencao|quimica|alisamento|selagem|tratamento)\b/.test(
+        normDesc
+      );
+    if (isEscova && !isChemicalOrMega) {
+      return 50;
+    }
+    return 30;
+  }
+
+  return configuredRate !== undefined ? safeNumber(configuredRate, 0) : 0;
+}
+
 export function calculateCommission(
   total: number,
-  _professional: Professional,
-  commissionRate?: number
+  professional: Professional,
+  commissionRate?: number,
+  description?: string
 ): CommissionResult {
   const safeTotal = Math.max(0, round2(total));
   const resolvedRate =
-    commissionRate !== undefined ? safeNumber(commissionRate, 0) : 0;
+    commissionRate !== undefined
+      ? safeNumber(commissionRate, 0)
+      : getDefaultCommissionRate(professional, description ?? '');
 
   const clampedRate = Math.min(100, Math.max(0, resolvedRate));
   if (clampedRate === 0) {

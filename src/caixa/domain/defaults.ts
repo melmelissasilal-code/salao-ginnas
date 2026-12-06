@@ -42,7 +42,7 @@ export const DEFAULT_PROFESSIONALS: SalonProfessional[] = [
     salonId: DEFAULT_SALON_ID,
     slug: 'mary',
     name: 'Mary',
-    defaultCommissionRate: 0,
+    defaultCommissionRate: 30,
     isOwner: false,
     active: true,
     sortOrder: 2,
