@@ -16,7 +16,7 @@ export const DEFAULT_SALON_PROFILE: SalonProfile = {
   whatsapp: '(85) 98800-8837',
   instagram: '@salaoginnas_',
   address: 'Rua Leon Gradvol, 1425 — Fortaleza, CE',
-  openingHours: 'Terça a Sábado · 09h às 18h',
+  openingHours: 'Terça a Sábado · 09h às 18h · Sábado e Domingo também por agendamento',
   cardDebitFeePct: 1.99,
   cardCreditFeePct: 4.99,
   googleReviewUrl: 'https://maps.app.goo.gl/9zxZQWDFw5529egu8',

@@ -67,17 +67,19 @@ export default function Footer({ onInstallClick, showInstallOption = false }) {
                 className="space-y-3 text-sm"
                 style={{ fontFamily: "'Inter', sans-serif" }}
               >
-                <li className="flex justify-between items-center max-w-[260px]">
+                <li className="flex justify-between items-center max-w-[290px] gap-2">
                   <span className="text-gray-300">Terça a Sábado</span>
-                  <span className="text-white font-medium bg-white/10 px-3 py-1 rounded-full text-xs">
+                  <span className="text-white font-medium bg-white/10 px-3 py-1 rounded-full text-xs whitespace-nowrap">
                     09h às 18h
                   </span>
                 </li>
-                <li className="flex justify-between items-center max-w-[260px]">
-                  <span className="text-gray-300">Domingo</span>
-                  <span className="text-[#C4868B] font-medium text-xs">Fechado</span>
+                <li className="flex justify-between items-center max-w-[290px] gap-2">
+                  <span className="text-gray-300">Sábado e Domingo</span>
+                  <span className="bg-[#DAA520]/20 text-[#DAA520] font-semibold px-3 py-1 rounded-full text-xs whitespace-nowrap">
+                    Também por agendamento
+                  </span>
                 </li>
-                <li className="flex justify-between items-center max-w-[260px]">
+                <li className="flex justify-between items-center max-w-[290px] gap-2">
                   <span className="text-gray-300">Segunda</span>
                   <span className="text-[#C4868B] font-medium text-xs">Fechado</span>
                 </li>

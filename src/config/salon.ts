@@ -7,6 +7,7 @@ export const SALON_CONFIG = {
   instagramUrl: 'https://www.instagram.com/salaoginnas_',
   address: 'Rua Leon Gradvol, 1425 — Fortaleza, CE',
   addressShort: 'Rua Leon Gradvol, 1425',
+  openingHours: 'Terça a Sábado · 09h às 18h · Sábado e Domingo também por agendamento',
   mapsUrl: 'https://maps.app.goo.gl/9zxZQWDFw5529egu8',
   wazeUrl: 'https://waze.com/ul?ll=-3.8029378,-38.5689714&navigate=yes',
 } as const;

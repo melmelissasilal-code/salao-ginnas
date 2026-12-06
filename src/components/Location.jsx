@@ -9,10 +9,16 @@ export default function Location() {
         <p className="text-graphite-light max-w-2xl mx-auto mb-4">
           Venha nos visitar! Estamos em um espaço pensado especialmente para o seu conforto e bem-estar em Fortaleza.
         </p>
-        <p className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-rose-salon/20 text-sm font-medium text-graphite shadow-sm">
-          <span>📍</span>
-          <span>{SALON_CONFIG.address}</span>
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <p className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-rose-salon/20 text-sm font-medium text-graphite shadow-sm">
+            <span>📍</span>
+            <span>{SALON_CONFIG.address}</span>
+          </p>
+          <p className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-gold/30 text-sm font-medium text-graphite shadow-sm">
+            <span>🕒</span>
+            <span>{SALON_CONFIG.openingHours}</span>
+          </p>
+        </div>
       </div>
 
       <div className="rounded-2xl overflow-hidden shadow-lg border border-nude-light aspect-video md:aspect-[21/9] w-full relative">

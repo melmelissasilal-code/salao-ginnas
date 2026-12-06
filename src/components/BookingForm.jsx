@@ -57,7 +57,7 @@ function isPastDate(date) {
 
 function isBlockedDay(date) {
   const day = date.getDay();
-  return day === 0 || day === 1; // Sunday or Monday
+  return day === 1; // Apenas Segunda fechado (Sábado e Domingo atendemos por agendamento)
 }
 
 function formatDateBR(date) {
@@ -284,6 +284,9 @@ function MiniCalendar({ calendarMonth, calendarYear, selectedDate, onSelectDate,
           <span className="w-2.5 h-2.5 rounded-full bg-gray-200 inline-block opacity-40" /> Indisponível
         </span>
       </div>
+      <p className="text-center text-[11px] text-graphite-light/85 mt-2">
+        Sábado e Domingo: atendimento também por agendamento · Segunda: fechado
+      </p>
     </div>
   );
 }
@@ -324,6 +327,11 @@ function StepDateTime({
       {/* Time slots */}
       {selectedDate && (
         <div className="animate-fade-in-up">
+          {(selectedDate.getDay() === 0 || selectedDate.getDay() === 6) && (
+            <p className="text-center text-xs text-graphite bg-gold/10 border border-gold/30 rounded-xl py-2 px-3 mb-4 max-w-md mx-auto">
+              Sábado e Domingo atendemos por agendamento — confirmamos seu horário pelo WhatsApp.
+            </p>
+          )}
           <p className="text-center text-graphite-light mb-4 text-sm md:text-base">
             Escolha o horário:
           </p>

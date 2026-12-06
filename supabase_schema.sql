@@ -14,7 +14,7 @@ create table if not exists public.salons (
   whatsapp text not null default '',
   instagram text not null default '',
   address text not null default '',
-  opening_hours text not null default 'Terça a Sábado · 09h às 18h',
+  opening_hours text not null default 'Terça a Sábado · 09h às 18h · Sábado e Domingo também por agendamento',
   card_debit_fee_pct numeric(5, 2) not null default 1.99,
   card_credit_fee_pct numeric(5, 2) not null default 4.99,
   google_review_url text default 'https://maps.app.goo.gl/9zxZQWDFw5529egu8',
@@ -35,10 +35,15 @@ values (
   '(85) 98800-8837',
   '@salaoginnas_',
   'Rua Leon Gradvol, 1425 — Fortaleza, CE',
-  'Terça a Sábado · 09h às 18h',
+  'Terça a Sábado · 09h às 18h · Sábado e Domingo também por agendamento',
   'pro'
 )
 on conflict (id) do nothing;
+
+update public.salons
+set opening_hours = 'Terça a Sábado · 09h às 18h · Sábado e Domingo também por agendamento'
+where id = '00000000-0000-4000-8000-000000000001'
+  and opening_hours = 'Terça a Sábado · 09h às 18h';
 
 -- 2. Perfis de Acesso (separa Proprietária, Gerente e Equipe de Balcão por salão)
 create table if not exists public.user_roles (
