@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
+import { buildSalonWhatsAppUrl } from '../config/salon';
 
 const categories = [
-  { id: 'cabelo', icon: '', label: 'Cabelo' },
-  { id: 'unhas', icon: '', label: 'Unhas' },
-  { id: 'maquiagem', icon: '', label: 'Maquiagem' },
+  { id: 'cabelo', label: 'Cabelo' },
+  { id: 'unhas', label: 'Unhas' },
+  { id: 'maquiagem', label: 'Maquiagem' },
 ];
 
 const services = {
@@ -69,7 +70,7 @@ function ServiceRow({ service, isEven }) {
       </div>
 
       {/* Mobile layout – stacked */}
-      <div className="flex flex-col gap-2 px-4 py-4 sm:hidden">
+      <div className={`flex flex-col gap-2 px-4 sm:hidden ${popular ? 'pt-9 pb-4' : 'py-4'}`}>
         <div className="flex items-start justify-between">
           <span className="font-body text-sm font-medium text-graphite pr-2">
             {name}
@@ -146,7 +147,6 @@ export default function PriceTable() {
                   }
                 `}
               >
-                <span className="mr-1.5">{cat.icon}</span>
                 {cat.label}
               </button>
             ))}
@@ -172,7 +172,7 @@ export default function PriceTable() {
         {/* CTA */}
         <div className="mt-8 text-center">
           <a
-            href="https://api.whatsapp.com/send?phone=558588008837&text=Ola!%20Gostaria%20de%20agendar%20um%20horario%20no%20Ginnas"
+            href={buildSalonWhatsAppUrl('Olá! Gostaria de agendar um horário no Salão Ginnas.')}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-cta inline-flex items-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold uppercase tracking-wider sm:text-base"

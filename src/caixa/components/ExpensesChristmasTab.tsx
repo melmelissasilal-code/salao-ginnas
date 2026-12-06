@@ -93,7 +93,7 @@ export function ExpensesChristmasTab({
         type: 'saida',
         description: expenseDesc.trim() || EXPENSE_CATEGORY_LABELS[expenseCategory],
         amount: val,
-        professional: 'mae',
+        professional: 'gina',
         paymentMethod: expensePayment,
         expenseCategory,
         source: 'balcao',
@@ -123,7 +123,7 @@ export function ExpensesChristmasTab({
         type: 'bau_natal',
         description: bauDesc.trim() || 'Caixinha da Equipe',
         amount: val,
-        professional: 'mae',
+        professional: 'gina',
         paymentMethod: bauPayment,
         source: 'balcao',
       });
@@ -504,14 +504,36 @@ export function ExpensesChristmasTab({
                         {c.whatsapp} · Nasc.: {c.birthDate}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void onDeleteCoupon(c.id)}
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[#1C191D]/50 hover:text-red-600"
-                      aria-label="Remover cupom"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {confirmDeleteId === `coupon-${c.id}` ? (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void onDeleteCoupon(c.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="min-h-[36px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold"
+                        >
+                          Confirmar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="min-h-[36px] px-2 rounded-lg bg-white border border-[#1C191D]/20 text-xs font-semibold"
+                        >
+                          Não
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(`coupon-${c.id}`)}
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[#1C191D]/50 hover:text-red-600"
+                        aria-label="Remover cupom"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

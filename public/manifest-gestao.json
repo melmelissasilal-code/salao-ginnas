@@ -1,0 +1,39 @@
+{
+  "id": "/gestao",
+  "short_name": "Gestão Ginnas",
+  "name": "Central de Gestão — Salão Ginnas",
+  "description": "ERP Financeiro, CRM de Clientes, Catálogo e Equipe do Salão Ginnas",
+  "lang": "pt-BR",
+  "start_url": "/gestao",
+  "scope": "/gestao",
+  "background_color": "#FAF6F4",
+  "theme_color": "#1C191D",
+  "display": "standalone",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/images/pwa-icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/pwa-icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/images/pwa-icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/pwa-icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   Gift,
   KeyRound,
   Lock,
@@ -11,6 +12,11 @@ import {
   Unlock,
 } from 'lucide-react';
 import { computeDashboardMetrics, filterTransactionsByPeriod } from '../domain/dashboard';
+import {
+  DEFAULT_PROFESSIONALS,
+  DEFAULT_SALON_PROFILE,
+  getProfessionalLabel,
+} from '../domain/defaults';
 import {
   buildWhatsAppShareUrl,
   formatClosingReport,
@@ -20,22 +26,27 @@ import { formatBRL, formatDateBR, getLocalDateISO, safeNumber } from '../domain/
 import {
   PAYMENT_LABELS,
   PERIOD_LABELS,
-  PROFESSIONAL_LABELS,
-  SALON_INFO,
   type PaymentMethod,
   type PeriodFilter,
   type Product,
   type RaffleCoupon,
+  type SalonProfessional,
+  type SalonProfile,
   type Transaction,
 } from '../domain/types';
 import { updateOwnerPin, verifyOwnerPin } from '../services/pinService';
-import type { storageService } from '../services/storageService';
+import type { NewTransactionInput, storageService } from '../services/storageService';
 import type { ToastKind } from './Toast';
 
 interface OwnerDashboardTabProps {
   transactions: Transaction[];
   products: Product[];
   coupons: RaffleCoupon[];
+  professionals?: SalonProfessional[];
+  salon?: SalonProfile;
+  skipPinGate?: boolean;
+  showGestaoLink?: boolean;
+  onSaveTransaction: (input: NewTransactionInput) => Promise<Transaction>;
   onUpdateTransaction: (
     id: string,
     patch: Parameters<typeof storageService.updateTransaction>[1]
@@ -45,16 +56,21 @@ interface OwnerDashboardTabProps {
 
 const PERIODS: PeriodFilter[] = ['hoje', 'semana', 'mes', 'tudo'];
 
-type AccountsFilter = 'todos' | 'sem_valor' | 'mary' | 'mae' | 'manicure';
+type AccountsFilter = string;
 
 export function OwnerDashboardTab({
   transactions,
   products,
   coupons,
+  professionals = DEFAULT_PROFESSIONALS,
+  salon = DEFAULT_SALON_PROFILE,
+  skipPinGate = false,
+  showGestaoLink = false,
+  onSaveTransaction,
   onUpdateTransaction,
   onNotify,
 }: OwnerDashboardTabProps) {
-  const [unlocked, setUnlocked] = useState<boolean>(false);
+  const [unlocked, setUnlocked] = useState<boolean>(skipPinGate);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
 
@@ -63,12 +79,27 @@ export function OwnerDashboardTab({
   const [draftPrices, setDraftPrices] = useState<Record<string, string>>({});
   const [draftPayments, setDraftPayments] = useState<Record<string, PaymentMethod>>({});
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
+  const [recordingTransfer, setRecordingTransfer] = useState<boolean>(false);
   const [showChangePin, setShowChangePin] = useState<boolean>(false);
   const [newPin, setNewPin] = useState<string>('');
 
+  const activeProfessionals = useMemo(
+    () => (professionals.length > 0 ? professionals : DEFAULT_PROFESSIONALS),
+    [professionals]
+  );
+
   const metrics = useMemo(
-    () => computeDashboardMetrics(transactions, products, coupons, period, getLocalDateISO()),
-    [transactions, products, coupons, period]
+    () =>
+      computeDashboardMetrics(
+        transactions,
+        products,
+        coupons,
+        period,
+        getLocalDateISO(),
+        activeProfessionals,
+        salon
+      ),
+    [transactions, products, coupons, period, activeProfessionals, salon]
   );
 
   const periodServices = useMemo(() => {
@@ -84,18 +115,9 @@ export function OwnerDashboardTab({
   );
 
   const filteredAccountRows = useMemo(() => {
-    switch (accountsFilter) {
-      case 'sem_valor':
-        return periodServices.filter((tx) => tx.amount <= 0);
-      case 'mary':
-        return periodServices.filter((tx) => tx.professional === 'mary');
-      case 'mae':
-        return periodServices.filter((tx) => tx.professional === 'mae');
-      case 'manicure':
-        return periodServices.filter((tx) => tx.professional === 'manicure');
-      default:
-        return periodServices;
-    }
+    if (accountsFilter === 'todos') return periodServices;
+    if (accountsFilter === 'sem_valor') return periodServices.filter((tx) => tx.amount <= 0);
+    return periodServices.filter((tx) => tx.professional === accountsFilter);
   }, [periodServices, accountsFilter]);
 
   const handleSaveRowPricing = async (tx: Transaction) => {
@@ -110,11 +132,45 @@ export function OwnerDashboardTab({
         amount: nextAmount,
         paymentMethod: nextPayment,
       });
+      setDraftPrices((prev) => {
+        if (!(tx.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[tx.id];
+        return next;
+      });
+      setDraftPayments((prev) => {
+        if (!(tx.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[tx.id];
+        return next;
+      });
       onNotify('success', `Valor salvo: ${tx.description} → ${formatBRL(nextAmount)}`);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Erro ao atualizar valor.');
     } finally {
       setSavingRowId(null);
+    }
+  };
+
+  const handleRecordManicureTransfer = async () => {
+    if (metrics.pendingManicureTransfer <= 0 || recordingTransfer) return;
+    setRecordingTransfer(true);
+    try {
+      await onSaveTransaction({
+        date: getLocalDateISO(),
+        type: 'saida',
+        description: `Repasse Manicure (${PERIOD_LABELS[period]})`,
+        amount: metrics.pendingManicureTransfer,
+        professional: 'manicure',
+        paymentMethod: 'pix',
+        expenseCategory: 'repasse_equipe',
+        source: 'balcao',
+      });
+      onNotify('success', `Repasse de ${formatBRL(metrics.pendingManicureTransfer)} lançado!`);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Erro ao lançar repasse.');
+    } finally {
+      setRecordingTransfer(false);
     }
   };
 
@@ -139,7 +195,7 @@ export function OwnerDashboardTab({
   };
 
   const handleCopyReport = async () => {
-    const report = formatClosingReport(metrics, period);
+    const report = formatClosingReport(metrics, period, salon);
     try {
       await navigator.clipboard.writeText(report);
       onNotify('success', 'Resumo copiado! Agora é só colar onde quiser.');
@@ -149,12 +205,12 @@ export function OwnerDashboardTab({
   };
 
   const handleSendWhatsApp = () => {
-    const report = formatClosingReport(metrics, period);
+    const report = formatClosingReport(metrics, period, salon);
     window.open(buildWhatsAppShareUrl(report), '_blank', 'noopener,noreferrer');
   };
 
   const handleExportCSV = () => {
-    const csv = generateBackupCSV(transactions, products, coupons);
+    const csv = generateBackupCSV(transactions, products, coupons, activeProfessionals);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -179,7 +235,7 @@ export function OwnerDashboardTab({
     }
   };
 
-  if (!unlocked) {
+  if (!unlocked && !skipPinGate) {
     return (
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-[#1C191D]/10 max-w-sm mx-auto space-y-5 text-center">
         <div className="w-14 h-14 rounded-2xl bg-[#1C191D] text-[#D8B27A] flex items-center justify-center mx-auto">
@@ -256,7 +312,16 @@ export function OwnerDashboardTab({
           <Unlock className="w-4 h-4 text-[#D48394]" />
           <h2 className="text-base font-extrabold text-[#1C191D]">Painel da Proprietária</h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {showGestaoLink && (
+            <a
+              href="/gestao"
+              className="min-h-[40px] px-3 rounded-xl bg-[#D8B27A] text-[#1C191D] text-xs font-extrabold inline-flex items-center gap-1.5"
+            >
+              Central /gestao
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setShowChangePin((v) => !v)}
@@ -265,14 +330,16 @@ export function OwnerDashboardTab({
             <KeyRound className="w-3.5 h-3.5" />
             Trocar PIN
           </button>
-          <button
-            type="button"
-            onClick={() => setUnlocked(false)}
-            className="min-h-[40px] px-3 rounded-xl bg-[#1C191D] text-white text-xs font-bold flex items-center gap-1.5"
-          >
-            <Lock className="w-3.5 h-3.5 text-[#D8B27A]" />
-            Bloquear
-          </button>
+          {!skipPinGate && (
+            <button
+              type="button"
+              onClick={() => setUnlocked(false)}
+              className="min-h-[40px] px-3 rounded-xl bg-[#1C191D] text-white text-xs font-bold flex items-center gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5 text-[#D8B27A]" />
+              Bloquear
+            </button>
+          )}
         </div>
       </div>
 
@@ -339,6 +406,26 @@ export function OwnerDashboardTab({
             </strong>
           </div>
         </div>
+        {metrics.pendingManicureTransfer > 0 && (
+          <div className="bg-[#D8B27A]/15 border border-[#D8B27A]/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <span className="text-[#D8B27A] font-bold block">
+                Repasse pendente Manicure: {formatBRL(metrics.pendingManicureTransfer)}
+              </span>
+              <span className="text-white/85">
+                Livre do salão após repasse: <strong>{formatBRL(metrics.availableSalonBalance)}</strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={recordingTransfer}
+              onClick={() => void handleRecordManicureTransfer()}
+              className="min-h-[36px] px-3 rounded-lg bg-[#D8B27A] text-[#1C191D] font-extrabold text-xs disabled:opacity-60"
+            >
+              {recordingTransfer ? 'Lançando...' : 'Lançar repasse'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Serviços vs Produtos + Saídas vs Retiradas */}
@@ -374,6 +461,69 @@ export function OwnerDashboardTab({
           </p>
         </div>
       </div>
+
+      {/* DRE Gerencial Estimada (apenas na Central /gestao) */}
+      {skipPinGate && (
+        <section className="bg-white rounded-2xl p-4 border border-[#1C191D]/10 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-[#1C191D]">
+              DRE Gerencial Estimada ({PERIOD_LABELS[period]})
+            </h3>
+            <span className="text-[11px] font-semibold text-[#1C191D]/60">
+              Taxa média cartão: {metrics.cardFeeRateUsed.toFixed(2)}%
+            </span>
+          </div>
+          <div className="space-y-1.5 text-xs">
+            <div className="flex justify-between py-1 border-b border-[#1C191D]/5">
+              <span className="text-[#1C191D]/80">(+) Faturamento Bruto</span>
+              <strong className="text-[#1C191D]">{formatBRL(metrics.totalRevenue)}</strong>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#1C191D]/5">
+              <span className="text-[#1C191D]/80">(-) Taxa estimada de cartão</span>
+              <span className="font-bold text-red-700">
+                -{formatBRL(metrics.estimatedCardFees)}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#1C191D]/5">
+              <span className="text-[#1C191D]/80">(-) Comissões da equipe</span>
+              <span className="font-bold text-red-700">
+                -{formatBRL(metrics.manicureCommissionTotal)}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#1C191D]/5">
+              <span className="text-[#1C191D]/80">(-) Custo dos produtos vendidos (CMV)</span>
+              <span className="font-bold text-red-700">
+                -{formatBRL(metrics.productCostTotal)}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#1C191D]/5">
+              <span className="text-[#1C191D]/80">(-) Despesas operacionais</span>
+              <span className="font-bold text-red-700">
+                -
+                {formatBRL(
+                  Math.max(0, metrics.operationalExpenses - metrics.manicureTransferPaid)
+                )}
+              </span>
+            </div>
+            <div className="flex justify-between py-1.5 bg-[#FAF6F4] px-2.5 rounded-lg">
+              <strong className="text-[#1C191D]">(=) Lucro Operacional Real</strong>
+              <strong className="text-[#1C191D]">
+                {formatBRL(metrics.dreOperatingProfit)}
+              </strong>
+            </div>
+            <div className="flex justify-between py-1 px-2.5">
+              <span className="text-[#D48394] font-semibold">(-) Retiradas da Gina</span>
+              <span className="font-bold text-[#D48394]">
+                -{formatBRL(metrics.personalWithdrawals)}
+              </span>
+            </div>
+            <div className="flex justify-between py-2 bg-[#1C191D] text-white px-3 rounded-xl">
+              <strong className="text-[#D8B27A]">(=) Resultado Retido no Caixa</strong>
+              <strong className="text-sm">{formatBRL(metrics.dreRetainedCash)}</strong>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Alertas de Reposição de Estoque */}
       {metrics.lowStockProducts.length > 0 && (
@@ -413,9 +563,7 @@ export function OwnerDashboardTab({
             [
               ['todos', 'Todos'],
               ['sem_valor', `Sem valor (${pendingPricingCount})`],
-              ['mary', 'Mary'],
-              ['mae', 'Gina'],
-              ['manicure', 'Manicure'],
+              ...activeProfessionals.map((p): [string, string] => [p.slug, p.name]),
             ] as Array<[AccountsFilter, string]>
           ).map(([key, label]) => (
             <button
@@ -461,7 +609,8 @@ export function OwnerDashboardTab({
                         {tx.description}
                       </p>
                       <p className="text-[11px] text-[#1C191D]/70">
-                        {PROFESSIONAL_LABELS[tx.professional]} · {formatDateBR(tx.date)}
+                        {getProfessionalLabel(tx.professional, activeProfessionals)} ·{' '}
+                        {formatDateBR(tx.date)}
                       </p>
                     </div>
                     <span className="text-xs font-extrabold text-[#1C191D] shrink-0">
@@ -528,7 +677,7 @@ export function OwnerDashboardTab({
                 <p className="text-sm font-bold text-[#1C191D]">{p.label}</p>
                 <p className="text-xs text-[#1C191D]/65">
                   {p.count} atendimento(s)
-                  {p.professional === 'manicure'
+                  {p.commissionTotal > 0 || p.professional === 'manicure'
                     ? ` · Salão: ${formatBRL(p.salonShare)} · Repasse: ${formatBRL(p.commissionTotal)}`
                     : ''}
                 </p>
@@ -620,7 +769,7 @@ export function OwnerDashboardTab({
       </div>
 
       <footer className="text-center text-[11px] text-[#1C191D]/55 pt-2">
-        {SALON_INFO.name} · {SALON_INFO.whatsapp} · {SALON_INFO.instagram} · {SALON_INFO.address}
+        {salon.name} · {salon.whatsapp} · {salon.instagram} · {salon.address}
       </footer>
     </div>
   );

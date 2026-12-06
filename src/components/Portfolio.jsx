@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react';
 
 const portfolioItems = [
-  { image: '/images/mechas.png', label: 'Mechas & Balayage' },
-  { image: '/images/cortes.png', label: 'Cortes Modernos' },
-  { image: '/images/unhas.png', label: 'Manicure & Pedicure' },
-  { image: '/images/penteados.png', label: 'Penteados' },
-  { image: '/images/maquiagem.png', label: 'Maquiagem Profissional' },
-  { image: '/images/mechas.png', label: 'Coloração' },
+  { image: '/images/mechas.jpg', label: 'Mechas & Balayage', serviceName: 'Mechas / Balayage', imgPosition: 'object-center' },
+  { image: '/images/cortes.jpg', label: 'Cortes Modernos', serviceName: 'Corte Feminino', imgPosition: 'object-center' },
+  { image: '/images/unhas.jpg', label: 'Manicure & Pedicure', serviceName: 'Manicure Simples', imgPosition: 'object-center' },
+  { image: '/images/penteados.jpg', label: 'Penteados', serviceName: 'Penteado Festivo', imgPosition: 'object-center' },
+  { image: '/images/maquiagem.jpg', label: 'Maquiagem Profissional', serviceName: 'Maquiagem Social', imgPosition: 'object-center' },
+  { image: '/images/mechas.jpg', label: 'Coloração', serviceName: 'Coloração Completa', imgPosition: 'object-top' },
 ];
 
-function PortfolioCard({ image, label, index }) {
+function PortfolioCard({ image, label, serviceName, imgPosition, index, onSelect }) {
   const cardRef = useRef(null);
 
   useEffect(() => {
@@ -32,9 +32,11 @@ function PortfolioCard({ image, label, index }) {
   }, [index]);
 
   return (
-    <div
+    <button
+      type="button"
       ref={cardRef}
-      className="section-hidden group relative rounded-2xl overflow-hidden shadow-lg cursor-pointer"
+      onClick={() => onSelect?.(serviceName)}
+      className="section-hidden group relative rounded-2xl overflow-hidden shadow-lg cursor-pointer text-left w-full"
     >
       {/* Image */}
       <div className="aspect-[4/5] overflow-hidden">
@@ -42,16 +44,19 @@ function PortfolioCard({ image, label, index }) {
           src={image}
           alt={label}
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+          className={`h-full w-full object-cover ${imgPosition} transition-transform duration-700 ease-out group-hover:scale-110`}
         />
       </div>
 
       {/* Hover Overlay */}
-      <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100">
+      <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/75 via-black/25 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100">
         <div className="w-full p-5 pb-6">
           <p className="font-display text-xl font-semibold text-white tracking-wide">
             {label}
           </p>
+          <span className="mt-1 inline-block text-xs font-medium text-gold-light">
+            Agendar este serviço →
+          </span>
           <div className="mt-2 h-0.5 w-10 bg-gold transition-all duration-500 group-hover:w-16" />
         </div>
       </div>
@@ -62,11 +67,11 @@ function PortfolioCard({ image, label, index }) {
           {label}
         </p>
       </div>
-    </div>
+    </button>
   );
 }
 
-export default function Portfolio() {
+export default function Portfolio({ onSelectService }) {
   const headingRef = useRef(null);
 
   useEffect(() => {
@@ -115,10 +120,13 @@ export default function Portfolio() {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-6 lg:gap-7">
           {portfolioItems.map((item, i) => (
             <PortfolioCard
-              key={i}
+              key={item.label}
               image={item.image}
               label={item.label}
+              serviceName={item.serviceName}
+              imgPosition={item.imgPosition}
               index={i}
+              onSelect={onSelectService}
             />
           ))}
         </div>

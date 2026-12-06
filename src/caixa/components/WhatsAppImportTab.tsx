@@ -1,25 +1,35 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCheck, ClipboardPaste, Trash2, Wand2 } from 'lucide-react';
+import { DEFAULT_PROFESSIONALS } from '../domain/defaults';
 import { formatBRL, getLocalDateISO, safeNumber } from '../domain/pricing';
 import { parseWhatsAppMessages } from '../domain/whatsappParser';
 import {
   EXPENSE_CATEGORY_LABELS,
   PAYMENT_LABELS,
-  PROFESSIONAL_LABELS,
   type ParsedDraftItem,
   type PaymentMethod,
   type Professional,
+  type SalonProfessional,
   type TransactionType,
 } from '../domain/types';
 import type { NewTransactionInput } from '../services/storageService';
 import type { ToastKind } from './Toast';
 
 interface WhatsAppImportTabProps {
+  professionals?: SalonProfessional[];
   onImportBatch: (inputs: NewTransactionInput[]) => Promise<void>;
   onNotify: (kind: ToastKind, text: string) => void;
 }
 
-export function WhatsAppImportTab({ onImportBatch, onNotify }: WhatsAppImportTabProps) {
+export function WhatsAppImportTab({
+  professionals = DEFAULT_PROFESSIONALS,
+  onImportBatch,
+  onNotify,
+}: WhatsAppImportTabProps) {
+  const activeProfessionals = useMemo(() => {
+    const active = professionals.filter((p) => p.active);
+    return active.length > 0 ? active : DEFAULT_PROFESSIONALS;
+  }, [professionals]);
   const [rawText, setRawText] = useState<string>('');
   const [drafts, setDrafts] = useState<ParsedDraftItem[]>([]);
   const [importing, setImporting] = useState<boolean>(false);
@@ -165,7 +175,8 @@ export function WhatsAppImportTab({ onImportBatch, onNotify }: WhatsAppImportTab
                     inputMode="decimal"
                     step="0.01"
                     min="0"
-                    value={item.amount}
+                    value={item.amount === 0 ? '' : item.amount}
+                    placeholder="0,00"
                     onChange={(e) =>
                       updateDraft(item.id, { amount: safeNumber(e.target.value, 0) })
                     }
@@ -194,9 +205,9 @@ export function WhatsAppImportTab({ onImportBatch, onNotify }: WhatsAppImportTab
                     }
                     className="min-h-[44px] px-2.5 rounded-xl bg-white border border-[#1C191D]/15 text-xs font-semibold"
                   >
-                    {(['mae', 'mary', 'manicure'] as Professional[]).map((p) => (
-                      <option key={p} value={p}>
-                        {PROFESSIONAL_LABELS[p]}
+                    {activeProfessionals.map((p) => (
+                      <option key={p.id} value={p.slug}>
+                        {p.name}
                       </option>
                     ))}
                   </select>

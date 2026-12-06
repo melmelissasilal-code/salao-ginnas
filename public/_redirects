@@ -1,3 +1,5 @@
-/caixa   /caixa/index.html   200
-/caixa/* /caixa/index.html   200
-/*       /index.html         200
+/caixa    /caixa/index.html   200
+/caixa/*  /caixa/index.html   200
+/gestao   /gestao/index.html  200
+/gestao/* /gestao/index.html  200
+/*        /index.html         200

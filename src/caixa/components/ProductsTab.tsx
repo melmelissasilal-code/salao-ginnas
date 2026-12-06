@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, Minus, Package, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { DEFAULT_PROFESSIONALS } from '../domain/defaults';
 import {
   calculateProductSale,
   formatBRL,
@@ -8,16 +9,17 @@ import {
 } from '../domain/pricing';
 import {
   PAYMENT_LABELS,
-  PROFESSIONAL_LABELS,
   type PaymentMethod,
   type Product,
   type Professional,
+  type SalonProfessional,
 } from '../domain/types';
 import type { NewProductInput } from '../services/storageService';
 import type { ToastKind } from './Toast';
 
 interface ProductsTabProps {
   products: Product[];
+  professionals?: SalonProfessional[];
   onSaveProduct: (input: NewProductInput, existingId?: string) => Promise<Product>;
   onDeleteProduct: (id: string) => Promise<void>;
   onAdjustStock: (id: string, delta: number) => Promise<Product>;
@@ -34,19 +36,24 @@ interface ProductsTabProps {
 
 export function ProductsTab({
   products,
+  professionals = DEFAULT_PROFESSIONALS,
   onSaveProduct,
   onDeleteProduct,
   onAdjustStock,
   onRecordSale,
   onNotify,
 }: ProductsTabProps) {
+  const activeProfessionals = useMemo(() => {
+    const active = professionals.filter((p) => p.active);
+    return active.length > 0 ? active : DEFAULT_PROFESSIONALS;
+  }, [professionals]);
   const [subTab, setSubTab] = useState<'venda' | 'cadastro'>('venda');
 
   // Estado da venda rápida
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [saleQty, setSaleQty] = useState<number>(1);
   const [salePayment, setSalePayment] = useState<PaymentMethod>('pix');
-  const [saleSeller, setSaleSeller] = useState<Professional>('mae');
+  const [saleSeller, setSaleSeller] = useState<Professional>('gina');
   const [saleClient, setSaleClient] = useState<string>('');
   const [selling, setSelling] = useState<boolean>(false);
 
@@ -245,19 +252,19 @@ export function ProductsTab({
                 <span className="text-xs font-semibold text-[#1C191D]/70 block mb-1.5">
                   Quem vendeu?
                 </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['mae', 'mary', 'manicure'] as Professional[]).map((prof) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {activeProfessionals.map((prof) => (
                     <button
-                      key={prof}
+                      key={prof.id}
                       type="button"
-                      onClick={() => setSaleSeller(prof)}
+                      onClick={() => setSaleSeller(prof.slug)}
                       className={`min-h-[44px] rounded-xl text-xs font-bold border ${
-                        saleSeller === prof
+                        saleSeller === prof.slug
                           ? 'bg-[#1C191D] text-white border-[#1C191D]'
                           : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15'
                       }`}
                     >
-                      {prof === 'mae' ? 'Gina' : PROFESSIONAL_LABELS[prof]}
+                      {prof.name}
                     </button>
                   ))}
                 </div>

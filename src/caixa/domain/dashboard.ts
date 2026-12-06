@@ -1,15 +1,16 @@
+import { DEFAULT_PROFESSIONALS, getProfessionalLabel } from './defaults';
 import { getLocalDateISO, round2, safeDivide, safeNumber } from './pricing';
 import {
   PAYMENT_LABELS,
-  PROFESSIONAL_LABELS,
   type DashboardMetrics,
   type PaymentMethod,
   type PaymentStats,
   type PeriodFilter,
   type Product,
-  type Professional,
   type ProfessionalStats,
   type RaffleCoupon,
+  type SalonProfessional,
+  type SalonProfile,
   type Transaction,
 } from './types';
 
@@ -58,7 +59,9 @@ export function computeDashboardMetrics(
   products: Product[],
   coupons: RaffleCoupon[],
   period: PeriodFilter,
-  referenceDateISO: string = getLocalDateISO()
+  referenceDateISO: string = getLocalDateISO(),
+  professionals: SalonProfessional[] = DEFAULT_PROFESSIONALS,
+  salon?: Pick<SalonProfile, 'cardDebitFeePct' | 'cardCreditFeePct'>
 ): DashboardMetrics {
   const filtered = filterTransactionsByPeriod(transactions, period, referenceDateISO);
 
@@ -67,35 +70,22 @@ export function computeDashboardMetrics(
   let productGrossProfit = 0;
   let operationalExpenses = 0;
   let personalWithdrawals = 0;
+  let manicureTransferPaid = 0;
   let christmasBoxTotal = 0;
   let totalEntriesCount = 0;
 
-  const profMap: Record<Professional, ProfessionalStats> = {
-    mae: {
-      professional: 'mae',
-      label: PROFESSIONAL_LABELS.mae,
+  const activeList = professionals.length > 0 ? professionals : DEFAULT_PROFESSIONALS;
+  const profMap: Record<string, ProfessionalStats> = {};
+  for (const p of activeList) {
+    profMap[p.slug] = {
+      professional: p.slug,
+      label: p.name,
       count: 0,
       grossTotal: 0,
       salonShare: 0,
       commissionTotal: 0,
-    },
-    mary: {
-      professional: 'mary',
-      label: PROFESSIONAL_LABELS.mary,
-      count: 0,
-      grossTotal: 0,
-      salonShare: 0,
-      commissionTotal: 0,
-    },
-    manicure: {
-      professional: 'manicure',
-      label: PROFESSIONAL_LABELS.manicure,
-      count: 0,
-      grossTotal: 0,
-      salonShare: 0,
-      commissionTotal: 0,
-    },
-  };
+    };
+  }
 
   const payMap: Record<PaymentMethod, { count: number; total: number }> = {
     pix: { count: 0, total: 0 },
@@ -117,6 +107,9 @@ export function computeDashboardMetrics(
         personalWithdrawals += amount;
       } else {
         operationalExpenses += amount;
+        if (tx.expenseCategory === 'repasse_equipe') {
+          manicureTransferPaid += amount;
+        }
       }
       continue;
     }
@@ -132,10 +125,25 @@ export function computeDashboardMetrics(
     }
 
     // Produção por profissional
-    const prof = profMap[tx.professional] ? tx.professional : 'mae';
+    const prof = tx.professional?.trim() || 'gina';
+    if (!profMap[prof]) {
+      profMap[prof] = {
+        professional: prof,
+        label: getProfessionalLabel(prof, activeList),
+        count: 0,
+        grossTotal: 0,
+        salonShare: 0,
+        commissionTotal: 0,
+      };
+    }
+
     const commission =
-      prof === 'manicure'
-        ? safeNumber(tx.commissionAmount, round2(amount * 0.5))
+      tx.type === 'entrada_servico'
+        ? tx.commissionAmount !== undefined
+          ? safeNumber(tx.commissionAmount, 0)
+          : prof === 'manicure'
+            ? round2(amount * 0.5)
+            : 0
         : 0;
     const salonShare =
       tx.salonShare !== undefined
@@ -159,8 +167,36 @@ export function computeDashboardMetrics(
   productGrossProfit = round2(productGrossProfit);
   operationalExpenses = round2(operationalExpenses);
   personalWithdrawals = round2(personalWithdrawals);
+  const byProfessional = Object.values(profMap);
   const operationalNet = round2(totalRevenue - operationalExpenses);
   const netSalonBalance = round2(totalRevenue - operationalExpenses - personalWithdrawals);
+  const manicureCommissionTotal = round2(
+    byProfessional.reduce((acc, p) => acc + p.commissionTotal, 0)
+  );
+  manicureTransferPaid = round2(manicureTransferPaid);
+  const pendingManicureTransfer = round2(
+    Math.max(0, manicureCommissionTotal - manicureTransferPaid)
+  );
+  const availableSalonBalance = round2(netSalonBalance - pendingManicureTransfer);
+  const cardRevenue = payMap.cartao.total;
+  const cardFeeRateUsed = salon
+    ? round2(
+        (safeNumber(salon.cardDebitFeePct, 1.99) + safeNumber(salon.cardCreditFeePct, 4.99)) / 2
+      )
+    : 3.49;
+  const estimatedCardFees = round2((cardRevenue * cardFeeRateUsed) / 100);
+  const productCostTotal = round2(Math.max(0, productRevenue - productGrossProfit));
+  const nonTransferOperationalExpenses = round2(
+    Math.max(0, operationalExpenses - manicureTransferPaid)
+  );
+  const dreOperatingProfit = round2(
+    totalRevenue -
+      estimatedCardFees -
+      manicureCommissionTotal -
+      productCostTotal -
+      nonTransferOperationalExpenses
+  );
+  const dreRetainedCash = round2(dreOperatingProfit - personalWithdrawals);
   christmasBoxTotal = round2(christmasBoxTotal);
 
   const byPaymentMethod: PaymentStats[] = (['pix', 'dinheiro', 'cartao'] as PaymentMethod[]).map(
@@ -191,11 +227,63 @@ export function computeDashboardMetrics(
     personalWithdrawals,
     operationalNet,
     netSalonBalance,
-    byProfessional: [profMap.mae, profMap.mary, profMap.manicure],
+    manicureCommissionTotal,
+    manicureTransferPaid,
+    pendingManicureTransfer,
+    availableSalonBalance,
+    cardRevenue,
+    estimatedCardFees,
+    cardFeeRateUsed,
+    productCostTotal,
+    dreOperatingProfit,
+    dreRetainedCash,
+    byProfessional,
     byPaymentMethod,
     lowStockProducts,
     christmasBoxTotal,
     couponsCount: coupons.length,
     totalEntriesCount,
+  };
+}
+
+export interface ExpectedCashBreakdown {
+  pix: number;
+  dinheiro: number;
+  cartao: number;
+  total: number;
+}
+
+export function computeExpectedCashForDate(
+  transactions: Transaction[],
+  targetDateISO: string
+): ExpectedCashBreakdown {
+  let pix = 0;
+  let dinheiro = 0;
+  let cartao = 0;
+
+  for (const tx of transactions) {
+    if (tx.date !== targetDateISO) continue;
+    if (tx.type === 'bau_natal') continue;
+
+    const amount = Math.max(0, safeNumber(tx.amount, 0));
+    const delta = tx.type === 'saida' ? -amount : amount;
+
+    if (tx.paymentMethod === 'dinheiro') {
+      dinheiro += delta;
+    } else if (tx.paymentMethod === 'cartao') {
+      cartao += delta;
+    } else {
+      pix += delta;
+    }
+  }
+
+  pix = round2(pix);
+  dinheiro = round2(dinheiro);
+  cartao = round2(cartao);
+  return {
+    pix,
+    dinheiro,
+    cartao,
+    total: round2(pix + dinheiro + cartao),
   };
 }

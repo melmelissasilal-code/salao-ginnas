@@ -9,7 +9,7 @@ const navLinks = [
   { label: 'Agendar', target: 'agendamento' },
 ]
 
-export default function Navbar() {
+export default function Navbar({ onInstallClick, showInstallOption = false }) {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -32,14 +32,15 @@ export default function Navbar() {
   }
 
   return (
-    <nav
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
-        scrolled
-          ? 'bg-[#FFFAF5]/95 backdrop-blur-md shadow-lg shadow-rose-salon/10'
-          : 'bg-[#FFFAF5]/80 backdrop-blur-md'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto flex items-center justify-between px-5 py-3 lg:px-8 lg:py-4">
+    <>
+      <nav
+        className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
+          scrolled
+            ? 'bg-[#FFFAF5]/95 backdrop-blur-md shadow-lg shadow-rose-salon/10'
+            : 'bg-[#FFFAF5]/80 backdrop-blur-md'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto flex items-center justify-between px-5 py-3 lg:px-8 lg:py-4">
         {/* ── Logo ── */}
         <button
           onClick={() => scrollTo('inicio')}
@@ -68,12 +69,27 @@ export default function Navbar() {
         </ul>
 
         {/* ── Desktop CTA ── */}
-        <button
-          onClick={() => scrollTo('agendamento')}
-          className="hidden lg:inline-flex btn-cta px-6 py-2.5 rounded-full text-sm tracking-wide"
-        >
-          Agende Agora
-        </button>
+        <div className="hidden lg:flex items-center gap-3">
+          {showInstallOption && (
+            <button
+              type="button"
+              onClick={() => onInstallClick?.()}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold border border-rose-salon/30 text-graphite hover:border-rose-salon hover:text-rose-dark bg-white/70 transition-colors cursor-pointer"
+              title="Adicionar à tela inicial / Instalar aplicativo"
+            >
+              <svg className="w-4 h-4 text-rose-salon" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              Instalar App
+            </button>
+          )}
+          <button
+            onClick={() => scrollTo('agendamento')}
+            className="btn-cta px-6 py-2.5 rounded-full text-sm tracking-wide cursor-pointer"
+          >
+            Agende Agora
+          </button>
+        </div>
 
         {/* ── Mobile Hamburger ── */}
         <button
@@ -87,7 +103,8 @@ export default function Navbar() {
           <span className="hamburger-line block w-full h-[2px] bg-graphite rounded-full origin-center" />
           <span className="hamburger-line block w-full h-[2px] bg-graphite rounded-full origin-center" />
         </button>
-      </div>
+        </div>
+      </nav>
 
       {/* ── Mobile Menu Overlay ── */}
       <div
@@ -136,13 +153,28 @@ export default function Navbar() {
         </ul>
 
         {/* CTA */}
-        <div className="px-8 mt-8">
+        <div className="px-8 mt-8 space-y-3">
           <button
             onClick={() => scrollTo('agendamento')}
-            className="btn-cta w-full py-3 rounded-full text-sm tracking-wide"
+            className="btn-cta w-full py-3 rounded-full text-sm tracking-wide cursor-pointer"
           >
             Agende Agora
           </button>
+          {showInstallOption && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false)
+                onInstallClick?.()
+              }}
+              className="w-full py-2.5 px-4 rounded-full text-xs font-semibold border border-rose-salon/35 text-graphite hover:bg-nude-light/50 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg className="w-4 h-4 text-rose-salon" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              Adicionar à Tela Inicial
+            </button>
+          )}
         </div>
 
         {/* Social link */}
@@ -160,6 +192,6 @@ export default function Navbar() {
           </a>
         </div>
       </div>
-    </nav>
+    </>
   )
 }

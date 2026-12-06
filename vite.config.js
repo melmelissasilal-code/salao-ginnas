@@ -16,6 +16,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         caixa: resolve(__dirname, 'caixa/index.html'),
+        gestao: resolve(__dirname, 'gestao/index.html'),
       },
     },
   },

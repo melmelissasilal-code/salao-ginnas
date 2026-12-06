@@ -59,9 +59,9 @@ function ArrowButton({ direction, onClick }) {
     <button
       onClick={onClick}
       aria-label={isLeft ? 'Depoimento anterior' : 'Próximo depoimento'}
-      className="absolute top-1/2 -translate-y-1/2 z-10 w-10 h-10 md:w-12 md:h-12 rounded-full bg-white/80 backdrop-blur-sm shadow-lg flex items-center justify-center text-[#2D2D2D] hover:bg-[#C4868B] hover:text-white transition-all duration-300 cursor-pointer group
-        ${isLeft ? 'left-2 md:-left-4 lg:-left-6' : 'right-2 md:-right-4 lg:-right-6'}"
-      style={isLeft ? { left: 'clamp(0.5rem, 2vw, -1.5rem)' } : { right: 'clamp(0.5rem, 2vw, -1.5rem)' }}
+      className={`absolute top-1/2 -translate-y-1/2 z-10 w-10 h-10 md:w-12 md:h-12 rounded-full bg-white/90 backdrop-blur-sm shadow-lg flex items-center justify-center text-[#2D2D2D] hover:bg-[#C4868B] hover:text-white transition-all duration-300 cursor-pointer group ${
+        isLeft ? 'left-1 sm:left-2 md:-left-4 lg:-left-6' : 'right-1 sm:right-2 md:-right-4 lg:-right-6'
+      }`}
     >
       <svg
         className="w-5 h-5 md:w-6 md:h-6 transition-transform duration-300 group-hover:scale-110"
@@ -160,7 +160,7 @@ export default function Testimonials() {
           <ArrowButton direction="right" onClick={goNext} />
 
           {/* Testimonial Card */}
-          <div className="overflow-hidden px-2 md:px-8">
+          <div className="overflow-hidden px-12 sm:px-14 md:px-10">
             <div
               className={`bg-white rounded-2xl shadow-xl p-6 md:p-10 transition-all duration-300 ease-in-out
                 ${isAnimating

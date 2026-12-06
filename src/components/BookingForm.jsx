@@ -1,17 +1,21 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import { buildSalonWhatsAppUrl } from '../config/salon';
 
 /* ─── Service catalogue ─── */
 const SERVICES = [
-  { id: 1, emoji: '', name: 'Escova Modelada', price: 70, duration: '45min' },
-  { id: 2, emoji: '', name: 'Corte Feminino', price: 80, duration: '40min' },
-  { id: 3, emoji: '', name: 'Mechas / Balayage', price: 250, duration: '3h' },
-  { id: 4, emoji: '', name: 'Coloração Completa', price: 180, duration: '2h' },
-  { id: 5, emoji: '', name: 'Hidratação Profunda', price: 90, duration: '1h' },
-  { id: 6, emoji: '', name: 'Manicure', price: 35, duration: '40min' },
-  { id: 7, emoji: '', name: 'Unhas em Gel', price: 120, duration: '1h30' },
-  { id: 8, emoji: '', name: 'Maquiagem Social', price: 120, duration: '1h' },
-  { id: 9, emoji: '', name: 'Maquiagem para Noiva', price: 350, duration: '2h' },
-  { id: 10, emoji: '', name: 'Design de Sobrancelhas', price: 50, duration: '30min' },
+  { id: 1, name: 'Escova Modelada', price: 70, duration: '45min' },
+  { id: 2, name: 'Corte Feminino', price: 80, duration: '40min' },
+  { id: 3, name: 'Mechas / Balayage', price: 250, duration: '3h' },
+  { id: 4, name: 'Coloração Completa', price: 180, duration: '2h' },
+  { id: 5, name: 'Hidratação Profunda', price: 90, duration: '1h' },
+  { id: 6, name: 'Penteado Festivo', price: 150, duration: '1h30' },
+  { id: 7, name: 'Manicure Simples', price: 35, duration: '40min' },
+  { id: 8, name: 'Pedicure Completa', price: 45, duration: '50min' },
+  { id: 9, name: 'Unhas em Gel', price: 120, duration: '1h30' },
+  { id: 10, name: 'Nail Art Premium', price: 80, duration: '2h' },
+  { id: 11, name: 'Maquiagem Social', price: 120, duration: '1h' },
+  { id: 12, name: 'Maquiagem para Noiva', price: 350, duration: '2h' },
+  { id: 13, name: 'Design de Sobrancelhas', price: 50, duration: '30min' },
 ];
 
 const TIME_SLOTS = [
@@ -24,8 +28,6 @@ const MONTH_NAMES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
-
-const WHATSAPP_NUMBER = '558588008837';
 
 /* ─── Calendar helpers (no external lib) ─── */
 function getDaysInMonth(year, month) {
@@ -293,6 +295,17 @@ function StepDateTime({
   calendarMonth, calendarYear, selectedDate, selectedTime,
   onSelectDate, onSelectTime, onChangeMonth,
 }) {
+  const availableSlots = useMemo(() => {
+    if (!selectedDate) return [];
+    const now = new Date();
+    if (!isSameDay(selectedDate, now)) return TIME_SLOTS;
+    const minMinutes = now.getHours() * 60 + now.getMinutes() + 30;
+    return TIME_SLOTS.filter((slot) => {
+      const [h, m] = slot.split(':').map(Number);
+      return h * 60 + m >= minMinutes;
+    });
+  }, [selectedDate]);
+
   return (
     <div className="animate-fade-in-up space-y-8">
       <div>
@@ -314,28 +327,34 @@ function StepDateTime({
           <p className="text-center text-graphite-light mb-4 text-sm md:text-base">
             Escolha o horário:
           </p>
-          <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2 md:gap-3 max-w-lg mx-auto">
-            {TIME_SLOTS.map((time) => {
-              const isSelected = selectedTime === time;
-              return (
-                <button
-                  key={time}
-                  type="button"
-                  onClick={() => onSelectTime(time)}
-                  className={`
-                    py-2.5 px-2 rounded-xl text-sm font-medium transition-all duration-300
-                    cursor-pointer border
-                    ${isSelected
-                      ? 'bg-gold text-white border-gold shadow-md shadow-gold/25 scale-105'
-                      : 'bg-white text-graphite border-nude-light/60 hover:border-rose-light hover:bg-nude-light/30'
-                    }
-                  `}
-                >
-                  {time}
-                </button>
-              );
-            })}
-          </div>
+          {availableSlots.length === 0 ? (
+            <p className="text-center text-sm text-rose-dark bg-rose-salon/10 rounded-xl p-3 max-w-md mx-auto">
+              Os horários de hoje já encerraram. Escolha outra data acima.
+            </p>
+          ) : (
+            <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2 md:gap-3 max-w-lg mx-auto">
+              {availableSlots.map((time) => {
+                const isSelected = selectedTime === time;
+                return (
+                  <button
+                    key={time}
+                    type="button"
+                    onClick={() => onSelectTime(time)}
+                    className={`
+                      py-2.5 px-2 rounded-xl text-sm font-medium transition-all duration-300
+                      cursor-pointer border
+                      ${isSelected
+                        ? 'bg-gold text-white border-gold shadow-md shadow-gold/25 scale-105'
+                        : 'bg-white text-graphite border-nude-light/60 hover:border-rose-light hover:bg-nude-light/30'
+                      }
+                    `}
+                  >
+                    {time}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -437,7 +456,7 @@ function StepContact({ name, phone, onChangeName, onChangePhone, selectedService
 /* ═══════════════════════════════════════════════
    Main BookingForm Component
    ═══════════════════════════════════════════════ */
-export default function BookingForm() {
+export default function BookingForm({ preselectedService }) {
   const [step, setStep] = useState(1);
   const [selectedService, setSelectedService] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
@@ -445,9 +464,19 @@ export default function BookingForm() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
 
-  const today = new Date();
-  const [calendarMonth, setCalendarMonth] = useState(today.getMonth());
-  const [calendarYear, setCalendarYear] = useState(today.getFullYear());
+  const [{ month: calendarMonth, year: calendarYear }, setCalendarState] = useState(() => {
+    const now = new Date();
+    return { month: now.getMonth(), year: now.getFullYear() };
+  });
+
+  useEffect(() => {
+    if (!preselectedService?.name) return;
+    const matched = SERVICES.find((s) => s.name === preselectedService.name);
+    if (matched) {
+      setSelectedService(matched);
+      setStep(1);
+    }
+  }, [preselectedService]);
 
   /* Navigation guards */
   const canAdvanceStep1 = selectedService !== null;
@@ -455,15 +484,14 @@ export default function BookingForm() {
   const canSubmit = name.trim().length >= 3 && phone.replace(/\D/g, '').length >= 10;
 
   const handleChangeMonth = useCallback((dir) => {
-    setCalendarMonth((prev) => {
-      let newMonth = prev + dir;
-      let newYear = calendarYear;
+    setCalendarState(({ month, year }) => {
+      let newMonth = month + dir;
+      let newYear = year;
       if (newMonth < 0) { newMonth = 11; newYear -= 1; }
       if (newMonth > 11) { newMonth = 0; newYear += 1; }
-      setCalendarYear(newYear);
-      return newMonth;
+      return { month: newMonth, year: newYear };
     });
-  }, [calendarYear]);
+  }, []);
 
   const handleSelectDate = useCallback((date) => {
     setSelectedDate(date);
@@ -482,18 +510,21 @@ export default function BookingForm() {
     if (!canSubmit) return;
 
     const dateStr = formatDateBR(selectedDate);
-    const text = `Ola, Ginnas! Gostaria de confirmar meu agendamento:
+    const text = `Olá, Salão Ginnas! Gostaria de confirmar meu agendamento:
 
-Servico: ${selectedService.name} (A partir de R$ ${selectedService.price})
+Serviço: ${selectedService.name} (A partir de R$ ${selectedService.price})
 Data: ${dateStr}
-Horario: ${selectedTime}
+Horário: ${selectedTime}
 Nome: ${name.trim()}
 WhatsApp: ${phone}
 
 Obrigada!`;
 
-    const url = `https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
+    const url = buildSalonWhatsAppUrl(text);
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      window.location.href = url;
+    }
   }, [canSubmit, selectedService, selectedDate, selectedTime, name, phone]);
 
   /* ─── Render ─── */

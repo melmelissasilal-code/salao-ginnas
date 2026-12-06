@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
-import { Check, MessageCircle, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Gift, MessageCircle, Sparkles, Trash2 } from 'lucide-react';
+import {
+  DEFAULT_PROFESSIONALS,
+  DEFAULT_SERVICES,
+  getProfessionalLabel,
+} from '../domain/defaults';
 import {
   BABYLISS_ADDON_PRICE,
-  FREE_VALUE_SERVICES,
-  QUICK_ESCOVA_SERVICES,
   calculateCommission,
   calculateServiceTotal,
   formatBRL,
@@ -14,9 +17,12 @@ import {
 import { buildWhatsAppShareUrl, formatWhatsAppServiceLine } from '../domain/formatters';
 import {
   PAYMENT_LABELS,
-  PROFESSIONAL_LABELS,
+  type Client,
+  type ClientPackage,
   type PaymentMethod,
   type Professional,
+  type SalonProfessional,
+  type SalonServiceItem,
   type Transaction,
 } from '../domain/types';
 import type { NewTransactionInput } from '../services/storageService';
@@ -24,36 +30,151 @@ import type { ToastKind } from './Toast';
 
 interface ServiceTabProps {
   transactions: Transaction[];
+  professionals?: SalonProfessional[];
+  services?: SalonServiceItem[];
+  clients?: Client[];
+  packages?: ClientPackage[];
   onSaveTransaction: (input: NewTransactionInput) => Promise<Transaction>;
+  onConsumePackageSession?: (pkg: ClientPackage) => Promise<void>;
   onDeleteTransaction: (id: string) => Promise<void>;
   onNotify: (kind: ToastKind, text: string) => void;
 }
 
 export function ServiceTab({
   transactions,
+  professionals = DEFAULT_PROFESSIONALS,
+  services = DEFAULT_SERVICES,
+  clients = [],
+  packages = [],
   onSaveTransaction,
+  onConsumePackageSession,
   onDeleteTransaction,
   onNotify,
 }: ServiceTabProps) {
-  const [professional, setProfessional] = useState<Professional>('mae');
-  const [commissionRate, setCommissionRate] = useState<string>('50');
+  const activeProfessionals = useMemo(() => {
+    const active = professionals.filter((p) => p.active);
+    return active.length > 0 ? active : DEFAULT_PROFESSIONALS;
+  }, [professionals]);
+
+  const quickServices = useMemo(() => {
+    const active = services.filter((s) => s.active && s.isQuick && s.basePrice > 0);
+    return active.length > 0 ? active : DEFAULT_SERVICES.filter((s) => s.isQuick);
+  }, [services]);
+
+  const otherServices = useMemo(() => {
+    const active = services.filter((s) => s.active && (!s.isQuick || s.basePrice <= 0));
+    return active.length > 0 ? active : DEFAULT_SERVICES.filter((s) => !s.isQuick);
+  }, [services]);
+
+  const [professional, setProfessional] = useState<Professional>(
+    activeProfessionals[0]?.slug || 'gina'
+  );
+  const [commissionRate, setCommissionRate] = useState<string>(
+    String(activeProfessionals[0]?.defaultCommissionRate ?? 0)
+  );
   const [selectedService, setSelectedService] = useState<string>('Escova Médio');
   const [basePriceInput, setBasePriceInput] = useState<string>('60');
   const [hasBabyliss, setHasBabyliss] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix');
   const [clientName, setClientName] = useState<string>('');
-  const [date, setDate] = useState<string>(getLocalDateISO());
+  const [todayISO, setTodayISO] = useState<string>(() => getLocalDateISO());
+  const [date, setDate] = useState<string>(todayISO);
   const [saving, setSaving] = useState<boolean>(false);
+  const [usingPackageId, setUsingPackageId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const matchingPackages = useMemo(() => {
+    const target = clientName.trim().toLowerCase();
+    if (target.length < 2) return [];
+    return packages.filter(
+      (p) =>
+        p.active &&
+        p.usedSessions < p.totalSessions &&
+        p.clientName.trim().toLowerCase() === target
+    );
+  }, [packages, clientName]);
+
+  const handleUsePackageSession = async (pkg: ClientPackage) => {
+    if (!onConsumePackageSession) return;
+    setUsingPackageId(pkg.id);
+    try {
+      await onConsumePackageSession(pkg);
+      const desc = `[Pacote] ${selectedService.trim() || pkg.name} (${pkg.usedSessions + 1}/${pkg.totalSessions})`;
+      await onSaveTransaction({
+        date: date || todayISO,
+        type: 'entrada_servico',
+        description: desc,
+        amount: 0,
+        professional,
+        paymentMethod,
+        clientName: clientName.trim() || pkg.clientName,
+        hasBabyliss: false,
+        commissionRate: 0,
+        commissionAmount: 0,
+        salonShare: 0,
+        source: 'balcao',
+      });
+      resetFormAfterSave();
+      onNotify(
+        'success',
+        `Sessão ${pkg.usedSessions + 1}/${pkg.totalSessions} do pacote registrada!`
+      );
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Erro ao usar sessão do pacote.');
+    } finally {
+      setUsingPackageId(null);
+    }
+  };
+
+  useEffect(() => {
+    const syncDay = () => {
+      const currentDay = getLocalDateISO();
+      setTodayISO((prevDay) => {
+        if (prevDay !== currentDay) {
+          setDate((prevDate) => (prevDate === prevDay ? currentDay : prevDate));
+          return currentDay;
+        }
+        return prevDay;
+      });
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncDay();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', syncDay);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', syncDay);
+    };
+  }, []);
+
+  const selectedProfObj = useMemo(
+    () => activeProfessionals.find((p) => p.slug === professional),
+    [activeProfessionals, professional]
+  );
+
+  const showCommissionBox = Boolean(
+    selectedProfObj &&
+      (selectedProfObj.defaultCommissionRate > 0 || selectedProfObj.slug === 'manicure')
+  );
+
+  const handleSelectProfessional = (prof: SalonProfessional) => {
+    setProfessional(prof.slug);
+    setCommissionRate(String(prof.defaultCommissionRate));
+  };
 
   const basePrice = Math.max(0, safeNumber(basePriceInput, 0));
   const totalValue = calculateServiceTotal(basePrice, hasBabyliss);
   const commissionInfo = useMemo(
-    () => calculateCommission(totalValue, professional, safeNumber(commissionRate, 50)),
-    [totalValue, professional, commissionRate]
+    () =>
+      calculateCommission(
+        totalValue,
+        professional,
+        showCommissionBox ? safeNumber(commissionRate, selectedProfObj?.defaultCommissionRate ?? 50) : 0
+      ),
+    [totalValue, professional, commissionRate, showCommissionBox, selectedProfObj]
   );
 
-  const todayISO = getLocalDateISO();
   const todayServices = useMemo(
     () =>
       transactions.filter(
@@ -115,7 +236,7 @@ export function ServiceTab({
       resetFormAfterSave();
 
       if (sendToWhatsApp) {
-        const line = formatWhatsAppServiceLine(saved);
+        const line = formatWhatsAppServiceLine(saved, activeProfessionals);
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(line).catch(() => undefined);
         }
@@ -143,31 +264,31 @@ export function ServiceTab({
         <span className="text-xs font-bold uppercase tracking-wider text-[#1C191D]/60 block">
           1. Quem atendeu?
         </span>
-        <div className="grid grid-cols-3 gap-2">
-          {(['mae', 'mary', 'manicure'] as Professional[]).map((prof) => {
-            const active = professional === prof;
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {activeProfessionals.map((prof) => {
+            const active = professional === prof.slug;
             return (
               <button
-                key={prof}
+                key={prof.id}
                 type="button"
-                onClick={() => setProfessional(prof)}
+                onClick={() => handleSelectProfessional(prof)}
                 className={`min-h-[48px] px-2 py-2.5 rounded-xl text-sm font-semibold transition-all border ${
                   active
                     ? 'bg-[#1C191D] text-white border-[#1C191D] shadow-sm'
                     : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15 hover:border-[#D48394]'
                 }`}
               >
-                {prof === 'mae' ? 'Gina' : prof === 'mary' ? 'Mary' : 'Manicure'}
+                {prof.name}
               </button>
             );
           })}
         </div>
 
-        {professional === 'manicure' && (
+        {showCommissionBox && (
           <div className="bg-[#FAF6F4] rounded-xl p-3 border border-[#D48394]/40 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <label htmlFor="manicure-rate" className="text-sm font-semibold text-[#1C191D]">
-                Repasse Manicure (%):
+                Repasse {selectedProfObj?.name || 'Equipe'} (%):
               </label>
               <input
                 id="manicure-rate"
@@ -195,22 +316,22 @@ export function ServiceTab({
         </span>
 
         <div className="grid grid-cols-2 gap-2">
-          {QUICK_ESCOVA_SERVICES.map((item) => {
-            const active = selectedService === item.label;
+          {quickServices.map((item) => {
+            const active = selectedService === item.name;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleSelectQuickEscova(item.label, item.price)}
+                onClick={() => handleSelectQuickEscova(item.name, item.basePrice)}
                 className={`min-h-[54px] px-3 py-2.5 rounded-xl text-left transition-all border flex flex-col justify-center ${
                   active
                     ? 'bg-[#D48394] text-white border-[#D48394] shadow-sm'
                     : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15 hover:border-[#D48394]'
                 }`}
               >
-                <span className="text-sm font-bold leading-tight">{item.label}</span>
+                <span className="text-sm font-bold leading-tight">{item.name}</span>
                 <span className={`text-xs font-semibold ${active ? 'text-white/90' : 'text-[#D48394]'}`}>
-                  {formatBRL(item.price)}
+                  {formatBRL(item.basePrice)}
                 </span>
               </button>
             );
@@ -242,20 +363,20 @@ export function ServiceTab({
             Outros serviços (valor livre):
           </span>
           <div className="flex flex-wrap gap-2">
-            {FREE_VALUE_SERVICES.map((srv) => {
-              const active = selectedService === srv;
+            {otherServices.map((srv) => {
+              const active = selectedService === srv.name;
               return (
                 <button
-                  key={srv}
+                  key={srv.id}
                   type="button"
-                  onClick={() => handleSelectFreeService(srv)}
+                  onClick={() => handleSelectFreeService(srv.name)}
                   className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
                     active
                       ? 'bg-[#1C191D] text-white border-[#1C191D]'
                       : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15'
                   }`}
                 >
-                  {srv}
+                  {srv.name}
                 </button>
               );
             })}
@@ -331,11 +452,19 @@ export function ServiceTab({
             <input
               id="client-name"
               type="text"
+              list="ginnas-clients-list"
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
               placeholder="Ex.: Mirela, Natacha..."
               className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF6F4] border border-[#1C191D]/20 text-sm"
             />
+            {clients.length > 0 && (
+              <datalist id="ginnas-clients-list">
+                {clients.map((c) => (
+                  <option key={c.id} value={c.name} />
+                ))}
+              </datalist>
+            )}
           </div>
           <div>
             <label htmlFor="service-date" className="text-xs font-semibold text-[#1C191D]/70 block mb-1">
@@ -350,6 +479,37 @@ export function ServiceTab({
             />
           </div>
         </div>
+
+        {/* Banner contextual discreto quando a cliente tem pacote ativo */}
+        {matchingPackages.length > 0 && (
+          <div className="space-y-2">
+            {matchingPackages.map((pkg) => {
+              const remaining = pkg.totalSessions - pkg.usedSessions;
+              return (
+                <div
+                  key={pkg.id}
+                  className="p-3 rounded-xl bg-[#D8B27A]/20 border border-[#D8B27A] flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 text-xs text-[#1C191D]">
+                    <Gift className="w-4 h-4 text-[#1C191D] shrink-0" />
+                    <span>
+                      <strong>Pacote ativo:</strong> {pkg.name} (restam{' '}
+                      <strong>{remaining}</strong> de {pkg.totalSessions})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={usingPackageId === pkg.id}
+                    onClick={() => void handleUsePackageSession(pkg)}
+                    className="min-h-[38px] px-3 rounded-lg bg-[#1C191D] text-white text-xs font-bold disabled:opacity-60"
+                  >
+                    {usingPackageId === pkg.id ? 'Registrando...' : 'Usar 1 sessão (R$ 0)'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Totalizador + Botões */}
         <div className="pt-1 flex flex-col gap-2.5">
@@ -407,7 +567,8 @@ export function ServiceTab({
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[#1C191D] truncate">{tx.description}</p>
                   <p className="text-xs text-[#1C191D]/70">
-                    {PROFESSIONAL_LABELS[tx.professional]} · {PAYMENT_LABELS[tx.paymentMethod]}
+                    {getProfessionalLabel(tx.professional, activeProfessionals)} ·{' '}
+                    {PAYMENT_LABELS[tx.paymentMethod]}
                     {tx.clientName ? ` · ${tx.clientName}` : ''}
                   </p>
                 </div>

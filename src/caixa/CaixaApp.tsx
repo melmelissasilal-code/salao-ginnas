@@ -8,14 +8,31 @@ import {
   Package,
   RefreshCw,
   Scissors,
+  Smartphone,
 } from 'lucide-react';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { ExpensesChristmasTab } from './components/ExpensesChristmasTab';
+import { InstallCaixaModal } from './components/InstallCaixaModal';
 import { OwnerDashboardTab } from './components/OwnerDashboardTab';
 import { ProductsTab } from './components/ProductsTab';
 import { ServiceTab } from './components/ServiceTab';
 import { ToastContainer, type ToastKind, type ToastMessage } from './components/Toast';
 import { WhatsAppImportTab } from './components/WhatsAppImportTab';
-import type { Product, RaffleCoupon, Transaction } from './domain/types';
+import {
+  DEFAULT_PROFESSIONALS,
+  DEFAULT_SALON_PROFILE,
+  DEFAULT_SERVICES,
+} from './domain/defaults';
+import type {
+  Client,
+  ClientPackage,
+  Product,
+  RaffleCoupon,
+  SalonProfessional,
+  SalonProfile,
+  SalonServiceItem,
+  Transaction,
+} from './domain/types';
 import {
   storageService,
   type NewCouponInput,
@@ -23,20 +40,57 @@ import {
   type NewTransactionInput,
 } from './services/storageService';
 
-type ActiveTab = 'servico' | 'produtos' | 'saidas' | 'grupo' | 'mae';
+type ActiveTab = 'servico' | 'produtos' | 'saidas' | 'grupo' | 'gina';
 
 export function CaixaApp() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('servico');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [coupons, setCoupons] = useState<RaffleCoupon[]>([]);
+  const [salon, setSalon] = useState<SalonProfile>(DEFAULT_SALON_PROFILE);
+  const [professionals, setProfessionals] = useState<SalonProfessional[]>(DEFAULT_PROFESSIONALS);
+  const [services, setServices] = useState<SalonServiceItem[]>(DEFAULT_SERVICES);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [packages, setPackages] = useState<ClientPackage[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
+
+  const {
+    isStandalone,
+    isIOS,
+    isAndroid,
+    isInAppBrowser,
+    canPromptNatively,
+    promptInstall,
+  } = usePwaInstall('ginnas_caixa_pwa_dismissed');
 
   const notify = useCallback((kind: ToastKind, text: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev, { id, kind, text }]);
   }, []);
+
+  const handleInstallApp = async () => {
+    if (canPromptNatively) {
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') {
+        notify('success', 'App Serviços Ginnas instalado na tela inicial!');
+        return;
+      }
+      if (outcome === 'dismissed') {
+        return;
+      }
+    }
+    setShowInstallModal(true);
+  };
+
+  const handleModalNativeInstall = async () => {
+    const outcome = await promptInstall();
+    if (outcome === 'accepted') {
+      setShowInstallModal(false);
+      notify('success', 'App Serviços Ginnas instalado na tela inicial!');
+    }
+  };
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -48,6 +102,11 @@ export function CaixaApp() {
       setTransactions(snapshot.transactions);
       setProducts(snapshot.products);
       setCoupons(snapshot.cupons);
+      setSalon(snapshot.salon);
+      setProfessionals(snapshot.professionals);
+      setServices(snapshot.services);
+      setClients(snapshot.clients);
+      setPackages(snapshot.packages);
     } catch (err) {
       notify('error', err instanceof Error ? err.message : 'Falha ao carregar dados.');
     } finally {
@@ -63,10 +122,38 @@ export function CaixaApp() {
     return unsubscribe;
   }, [refreshData]);
 
+  const syncClientSilently = useCallback(
+    (clientName: string | undefined, visitDate: string) => {
+      if (!clientName || clientName.trim().length < 2) return;
+      void storageService
+        .ensureClientFromService(clientName, visitDate, clients)
+        .then((savedClient) => {
+          if (!savedClient) return;
+          setClients((prev) => {
+            const exists = prev.some((c) => c.id === savedClient.id);
+            const next = exists
+              ? prev.map((c) => (c.id === savedClient.id ? savedClient : c))
+              : [...prev, savedClient];
+            return next.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+          });
+        })
+        .catch(() => undefined);
+    },
+    [clients]
+  );
+
   const handleSaveTransaction = async (input: NewTransactionInput) => {
     const saved = await storageService.addTransaction(input);
     setTransactions((prev) => [saved, ...prev]);
+    if (saved.type === 'entrada_servico' || saved.type === 'entrada_produto') {
+      syncClientSilently(saved.clientName, saved.date);
+    }
     return saved;
+  };
+
+  const handleConsumePackageSession = async (pkg: ClientPackage) => {
+    const updated = await storageService.consumePackageSession(pkg.id);
+    setPackages((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
   };
 
   const handleImportBatch = async (inputs: NewTransactionInput[]) => {
@@ -120,6 +207,7 @@ export function CaixaApp() {
     const { transaction, updatedProduct } = await storageService.recordProductSale(params);
     setTransactions((prev) => [transaction, ...prev]);
     setProducts((prev) => prev.map((p) => (p.id === updatedProduct.id ? updatedProduct : p)));
+    syncClientSilently(transaction.clientName, transaction.date);
   };
 
   const handleAddCoupon = async (input: NewCouponInput) => {
@@ -143,7 +231,7 @@ export function CaixaApp() {
     { id: 'produtos', label: 'Produtos', icon: Package },
     { id: 'saidas', label: 'Saídas', icon: Gift },
     { id: 'grupo', label: 'Do Grupo', icon: MessageSquarePlus },
-    { id: 'mae', label: 'Gina', icon: Lock },
+    { id: 'gina', label: 'Gina', icon: Lock },
   ];
 
   return (
@@ -161,6 +249,18 @@ export function CaixaApp() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={() => void handleInstallApp()}
+                className="min-h-[36px] px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 border border-[#D8B27A]/40 text-xs font-bold text-white inline-flex items-center gap-1.5"
+                aria-label="Instalar aplicativo Serviços Ginnas"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#D8B27A]" />
+                <span>Instalar</span>
+              </button>
+            )}
+
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                 storageService.mode === 'supabase'
@@ -204,7 +304,12 @@ export function CaixaApp() {
             {activeTab === 'servico' && (
               <ServiceTab
                 transactions={transactions}
+                professionals={professionals}
+                services={services}
+                clients={clients}
+                packages={packages}
                 onSaveTransaction={handleSaveTransaction}
+                onConsumePackageSession={handleConsumePackageSession}
                 onDeleteTransaction={handleDeleteTransaction}
                 onNotify={notify}
               />
@@ -212,6 +317,7 @@ export function CaixaApp() {
             {activeTab === 'produtos' && (
               <ProductsTab
                 products={products}
+                professionals={professionals}
                 onSaveProduct={handleSaveProduct}
                 onDeleteProduct={handleDeleteProduct}
                 onAdjustStock={handleAdjustStock}
@@ -232,15 +338,20 @@ export function CaixaApp() {
             )}
             {activeTab === 'grupo' && (
               <WhatsAppImportTab
+                professionals={professionals}
                 onImportBatch={handleImportBatch}
                 onNotify={notify}
               />
             )}
-            {activeTab === 'mae' && (
+            {activeTab === 'gina' && (
               <OwnerDashboardTab
                 transactions={transactions}
                 products={products}
                 coupons={coupons}
+                professionals={professionals}
+                salon={salon}
+                showGestaoLink={true}
+                onSaveTransaction={handleSaveTransaction}
                 onUpdateTransaction={handleUpdateTransaction}
                 onNotify={notify}
               />
@@ -280,6 +391,15 @@ export function CaixaApp() {
           })}
         </div>
       </nav>
+      <InstallCaixaModal
+        open={showInstallModal}
+        onClose={() => setShowInstallModal(false)}
+        canPromptNatively={canPromptNatively}
+        isIOS={isIOS}
+        isAndroid={isAndroid}
+        isInAppBrowser={isInAppBrowser}
+        onNativeInstall={() => void handleModalNativeInstall()}
+      />
     </div>
   );
 }

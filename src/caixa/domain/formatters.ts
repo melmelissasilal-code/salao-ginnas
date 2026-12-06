@@ -1,19 +1,24 @@
+import { getProfessionalLabel } from './defaults';
 import { formatBRL, formatDateBR, safeNumber } from './pricing';
 import {
   EXPENSE_CATEGORY_LABELS,
   PAYMENT_LABELS,
   PERIOD_LABELS,
-  PROFESSIONAL_LABELS,
   SALON_INFO,
   type DashboardMetrics,
   type PeriodFilter,
   type Product,
   type RaffleCoupon,
+  type SalonProfessional,
+  type SalonProfile,
   type Transaction,
 } from './types';
 
-export function formatWhatsAppServiceLine(tx: Transaction): string {
-  const prof = PROFESSIONAL_LABELS[tx.professional] || tx.professional;
+export function formatWhatsAppServiceLine(
+  tx: Transaction,
+  professionals?: SalonProfessional[]
+): string {
+  const prof = getProfessionalLabel(tx.professional, professionals);
   const pay = PAYMENT_LABELS[tx.paymentMethod] || tx.paymentMethod;
   const clientPrefix = tx.clientName?.trim() ? `${tx.clientName.trim()} ` : '';
 
@@ -21,7 +26,7 @@ export function formatWhatsAppServiceLine(tx: Transaction): string {
     return `${clientPrefix}${tx.description} ok (${prof})`;
   }
 
-  if (tx.type === 'entrada_servico' && tx.professional === 'manicure' && tx.commissionAmount) {
+  if (tx.type === 'entrada_servico' && tx.commissionAmount && tx.commissionAmount > 0) {
     return `💅 ${clientPrefix ? `${clientPrefix}— ` : ''}${tx.description} ok · ${formatBRL(tx.amount)} (${pay})\n${prof} | Salão: ${formatBRL(tx.salonShare ?? 0)} · Repasse: ${formatBRL(tx.commissionAmount)}`;
   }
 
@@ -32,9 +37,17 @@ export function buildWhatsAppShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-export function formatClosingReport(metrics: DashboardMetrics, period: PeriodFilter): string {
+export function formatClosingReport(
+  metrics: DashboardMetrics,
+  period: PeriodFilter,
+  salon?: Pick<SalonProfile, 'name' | 'address' | 'instagram'>
+): string {
+  const salonName = salon?.name || SALON_INFO.name;
+  const salonAddress = salon?.address || SALON_INFO.address;
+  const salonInstagram = salon?.instagram || SALON_INFO.instagram;
+
   const lines: string[] = [
-    `📊 *FECHAMENTO ${SALON_INFO.name.toUpperCase()} — ${PERIOD_LABELS[period].toUpperCase()}*`,
+    `📊 *FECHAMENTO ${salonName.toUpperCase()} — ${PERIOD_LABELS[period].toUpperCase()}*`,
     ``,
     `💇‍♀️ Serviços: *${formatBRL(metrics.serviceRevenue)}*`,
     `🛍️ Produtos: *${formatBRL(metrics.productRevenue)}* (Lucro bruto: ${formatBRL(metrics.productGrossProfit)})`,
@@ -43,10 +56,15 @@ export function formatClosingReport(metrics: DashboardMetrics, period: PeriodFil
     `📉 Saídas do Salão: -${formatBRL(metrics.operationalExpenses)}`,
     `👛 Retiradas Pessoais (Gina): -${formatBRL(metrics.personalWithdrawals)}`,
     `✅ *Saldo Líquido Real do Salão: ${formatBRL(metrics.netSalonBalance)}*`,
+    ...(metrics.pendingManicureTransfer > 0
+      ? [
+          `💅 Repasse pendente Manicure: -${formatBRL(metrics.pendingManicureTransfer)} | Livre após repasse: *${formatBRL(metrics.availableSalonBalance)}*`,
+        ]
+      : []),
     ``,
     `👩‍🎨 *Por Profissional:*`,
     ...metrics.byProfessional.map((p) => {
-      if (p.professional === 'manicure') {
+      if (p.commissionTotal > 0) {
         return `• ${p.label}: ${formatBRL(p.grossTotal)} (Salão: ${formatBRL(p.salonShare)} | Repasse: ${formatBRL(p.commissionTotal)})`;
       }
       return `• ${p.label}: ${formatBRL(p.grossTotal)} (${p.count} atend.)`;
@@ -69,7 +87,7 @@ export function formatClosingReport(metrics: DashboardMetrics, period: PeriodFil
 
   lines.push(
     ``,
-    `— ${SALON_INFO.name} | ${SALON_INFO.address} | ${SALON_INFO.instagram}`
+    `— ${salonName} | ${salonAddress} | ${salonInstagram}`
   );
 
   return lines.join('\n');
@@ -98,7 +116,8 @@ const TRANSACTION_TYPE_LABEL: Record<Transaction['type'], string> = {
 export function generateBackupCSV(
   transactions: Transaction[],
   products: Product[],
-  coupons: RaffleCoupon[]
+  coupons: RaffleCoupon[],
+  professionals?: SalonProfessional[]
 ): string {
   const rows: string[] = [];
 
@@ -130,7 +149,7 @@ export function generateBackupCSV(
         escapeCSVField(
           tx.expenseCategory ? EXPENSE_CATEGORY_LABELS[tx.expenseCategory] : ''
         ),
-        escapeCSVField(PROFESSIONAL_LABELS[tx.professional] ?? tx.professional),
+        escapeCSVField(getProfessionalLabel(tx.professional, professionals)),
         escapeCSVField(PAYMENT_LABELS[tx.paymentMethod] ?? tx.paymentMethod),
         escapeCSVField(tx.clientName ?? ''),
         formatNumberBRForCSV(tx.amount),
