@@ -50,6 +50,7 @@ import { AuthGate } from './components/AuthGate';
 import { BillsTab } from './components/BillsTab';
 import { CashClosingTab } from './components/CashClosingTab';
 import { ClientsTab } from './components/ClientsTab';
+import { DreRepasseTab } from './components/DreRepasseTab';
 import { MarketingRetentionTab } from './components/MarketingRetentionTab';
 import { PackagesTab } from './components/PackagesTab';
 import { ProfessionalsTab } from './components/ProfessionalsTab';
@@ -57,7 +58,7 @@ import { SalonSettingsTab } from './components/SalonSettingsTab';
 import { ServicesCatalogTab } from './components/ServicesCatalogTab';
 
 type GestaoTab = 'financeiro' | 'clientes' | 'servicos' | 'equipe' | 'salao';
-type FinanceSubTab = 'resumo' | 'contas' | 'fechamento';
+type FinanceSubTab = 'resumo' | 'dre' | 'contas' | 'fechamento';
 type ClientsSubTab = 'fichas' | 'pacotes' | 'marketing';
 
 export function GestaoApp() {
@@ -531,10 +532,11 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
             <>
               {activeTab === 'financeiro' && (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#1C191D]/10">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#1C191D]/10">
                     {(
                       [
-                        ['resumo', 'Resumo & DRE'],
+                        ['resumo', 'Resumo'],
+                        ['dre', 'DRE & Repasses'],
                         [
                           'contas',
                           pendingBillsCount > 0 ? `Contas (${pendingBillsCount})` : 'Contas a Pagar',
@@ -565,6 +567,16 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
                       professionals={professionals}
                       salon={salon}
                       skipPinGate={true}
+                      onSaveTransaction={handleSaveTransaction}
+                      onUpdateTransaction={handleUpdateTransaction}
+                      onNotify={notify}
+                    />
+                  )}
+                  {financeSubTab === 'dre' && (
+                    <DreRepasseTab
+                      transactions={transactions}
+                      professionals={professionals}
+                      salon={salon}
                       onSaveTransaction={handleSaveTransaction}
                       onUpdateTransaction={handleUpdateTransaction}
                       onNotify={notify}

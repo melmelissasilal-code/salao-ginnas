@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ClipboardList,
   Cloud,
   Gift,
   HardDrive,
@@ -13,6 +14,7 @@ import {
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { ExpensesChristmasTab } from './components/ExpensesChristmasTab';
 import { InstallCaixaModal } from './components/InstallCaixaModal';
+import { MaryServicesTab } from './components/MaryServicesTab';
 import { OwnerDashboardTab } from './components/OwnerDashboardTab';
 import { ProductsTab } from './components/ProductsTab';
 import { ServiceTab } from './components/ServiceTab';
@@ -40,7 +42,7 @@ import {
   type NewTransactionInput,
 } from './services/storageService';
 
-type ActiveTab = 'servico' | 'produtos' | 'saidas' | 'grupo' | 'gina';
+type ActiveTab = 'servico' | 'produtos' | 'saidas' | 'grupo' | 'mary' | 'gina';
 
 export function CaixaApp() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('servico');
@@ -234,6 +236,7 @@ export function CaixaApp() {
     { id: 'produtos', label: 'Produtos', icon: Package },
     { id: 'saidas', label: 'Saídas', icon: Gift },
     { id: 'grupo', label: 'Do Grupo', icon: MessageSquarePlus },
+    { id: 'mary', label: 'Mary', icon: ClipboardList },
     { id: 'gina', label: 'Gina', icon: Lock },
   ];
 
@@ -362,6 +365,12 @@ export function CaixaApp() {
                 onNotify={notify}
               />
             )}
+            {activeTab === 'mary' && (
+              <MaryServicesTab
+                transactions={transactions}
+                professionals={professionals}
+              />
+            )}
             {activeTab === 'gina' && (
               <OwnerDashboardTab
                 transactions={transactions}
@@ -384,7 +393,7 @@ export function CaixaApp() {
         aria-label="Navegação do caixa"
         className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#1C191D]/15 shadow-[0_-4px_20px_rgba(28,25,29,0.08)] safe-pb"
       >
-        <div className="max-w-2xl mx-auto px-1.5 pt-1.5 grid grid-cols-5 gap-1">
+        <div className="max-w-2xl mx-auto px-1 pt-1.5 grid grid-cols-6 gap-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
