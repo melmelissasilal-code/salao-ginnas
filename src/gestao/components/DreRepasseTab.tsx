@@ -12,6 +12,7 @@ import {
   Pencil,
   Receipt,
   Scissors,
+  Trash2,
   Wallet,
   X,
 } from 'lucide-react';
@@ -46,6 +47,7 @@ interface DreRepasseTabProps {
     id: string,
     patch: Parameters<typeof storageService.updateTransaction>[1]
   ) => Promise<Transaction>;
+  onDeleteTransaction?: (id: string) => Promise<void>;
   onNotify: (kind: ToastKind, text: string) => void;
 }
 
@@ -57,6 +59,7 @@ export function DreRepasseTab({
   salon,
   onSaveTransaction,
   onUpdateTransaction,
+  onDeleteTransaction,
   onNotify,
 }: DreRepasseTabProps) {
   const todayISO = getLocalDateISO();
@@ -94,6 +97,8 @@ export function DreRepasseTab({
   const [draftPayments, setDraftPayments] = useState<Record<string, PaymentMethod>>({});
   const [editingRowIds, setEditingRowIds] = useState<Record<string, boolean>>({});
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingRowId, setDeletingRowId] = useState<string | null>(null);
 
   const currentWeekIndex = useMemo(() => {
     const idx = availableWeeks.findIndex((w) => w.key === selectedWeekKey);
@@ -255,6 +260,20 @@ export function DreRepasseTab({
       onNotify('error', err instanceof Error ? err.message : 'Erro ao salvar valor.');
     } finally {
       setSavingRowId(null);
+    }
+  };
+
+  const handleDeleteServiceRow = async (tx: Transaction) => {
+    if (!onDeleteTransaction || deletingRowId) return;
+    setDeletingRowId(tx.id);
+    try {
+      await onDeleteTransaction(tx.id);
+      setConfirmDeleteId(null);
+      cancelEditingRow(tx.id);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Erro ao excluir atendimento.');
+    } finally {
+      setDeletingRowId(null);
     }
   };
 
@@ -794,7 +813,7 @@ export function DreRepasseTab({
                           </div>
 
                           {!isMissingPrice && !isEditing && (
-                            <div className="flex justify-end">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => startEditingRow(tx)}
@@ -803,6 +822,36 @@ export function DreRepasseTab({
                                 <Pencil className="w-3 h-3" />
                                 Editar
                               </button>
+                              {onDeleteTransaction &&
+                                (confirmDeleteId === tx.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={deletingRowId === tx.id}
+                                      onClick={() => void handleDeleteServiceRow(tx)}
+                                      className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-[11px] font-bold disabled:opacity-60"
+                                    >
+                                      {deletingRowId === tx.id ? 'Excluindo...' : 'Confirmar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={deletingRowId === tx.id}
+                                      onClick={() => setConfirmDeleteId(null)}
+                                      className="min-h-[32px] px-2.5 rounded-lg bg-white border border-[#1C191D]/20 text-[11px] font-semibold disabled:opacity-60"
+                                    >
+                                      Não
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(tx.id)}
+                                    className="min-h-[32px] px-2.5 rounded-lg text-red-700 bg-white border border-red-200 hover:bg-red-50 text-[11px] font-bold inline-flex items-center gap-1"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                    Excluir
+                                  </button>
+                                ))}
                             </div>
                           )}
 
@@ -859,6 +908,36 @@ export function DreRepasseTab({
                                   Cancelar
                                 </button>
                               )}
+                              {onDeleteTransaction &&
+                                (confirmDeleteId === tx.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={deletingRowId === tx.id}
+                                      onClick={() => void handleDeleteServiceRow(tx)}
+                                      className="min-h-[38px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold disabled:opacity-60"
+                                    >
+                                      {deletingRowId === tx.id ? 'Excluindo...' : 'Confirmar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={deletingRowId === tx.id}
+                                      onClick={() => setConfirmDeleteId(null)}
+                                      className="min-h-[38px] px-2.5 rounded-lg bg-white border border-[#1C191D]/20 text-xs font-semibold disabled:opacity-60"
+                                    >
+                                      Não
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(tx.id)}
+                                    className="min-h-[38px] px-2.5 rounded-lg text-red-700 bg-white border border-red-200 hover:bg-red-50 text-xs font-bold inline-flex items-center gap-1"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Excluir
+                                  </button>
+                                ))}
                             </div>
                           )}
                         </div>

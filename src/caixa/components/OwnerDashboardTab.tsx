@@ -9,6 +9,7 @@ import {
   KeyRound,
   Lock,
   MessageCircle,
+  Trash2,
   Unlock,
 } from 'lucide-react';
 import { computeDashboardMetrics, filterTransactionsByPeriod } from '../domain/dashboard';
@@ -51,6 +52,7 @@ interface OwnerDashboardTabProps {
     id: string,
     patch: Parameters<typeof storageService.updateTransaction>[1]
   ) => Promise<Transaction>;
+  onDeleteTransaction?: (id: string) => Promise<void>;
   onNotify: (kind: ToastKind, text: string) => void;
 }
 
@@ -68,6 +70,7 @@ export function OwnerDashboardTab({
   showGestaoLink = false,
   onSaveTransaction,
   onUpdateTransaction,
+  onDeleteTransaction,
   onNotify,
 }: OwnerDashboardTabProps) {
   const [unlocked, setUnlocked] = useState<boolean>(skipPinGate);
@@ -79,6 +82,8 @@ export function OwnerDashboardTab({
   const [draftPrices, setDraftPrices] = useState<Record<string, string>>({});
   const [draftPayments, setDraftPayments] = useState<Record<string, PaymentMethod>>({});
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingRowId, setDeletingRowId] = useState<string | null>(null);
   const [recordingTransfer, setRecordingTransfer] = useState<boolean>(false);
   const [showChangePin, setShowChangePin] = useState<boolean>(false);
   const [newPin, setNewPin] = useState<string>('');
@@ -149,6 +154,19 @@ export function OwnerDashboardTab({
       onNotify('error', err instanceof Error ? err.message : 'Erro ao atualizar valor.');
     } finally {
       setSavingRowId(null);
+    }
+  };
+
+  const handleDeleteRow = async (tx: Transaction) => {
+    if (!onDeleteTransaction || deletingRowId) return;
+    setDeletingRowId(tx.id);
+    try {
+      await onDeleteTransaction(tx.id);
+      setConfirmDeleteId(null);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Erro ao excluir atendimento.');
+    } finally {
+      setDeletingRowId(null);
     }
   };
 
@@ -669,6 +687,36 @@ export function OwnerDashboardTab({
                       <Check className="w-3.5 h-3.5 text-[#D8B27A]" />
                       {isSaving ? 'Salvando...' : 'Salvar'}
                     </button>
+                    {onDeleteTransaction &&
+                      (confirmDeleteId === tx.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={deletingRowId === tx.id}
+                            onClick={() => void handleDeleteRow(tx)}
+                            className="min-h-[42px] px-2.5 rounded-xl bg-red-600 text-white text-xs font-bold disabled:opacity-60"
+                          >
+                            {deletingRowId === tx.id ? 'Excluindo...' : 'Confirmar'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingRowId === tx.id}
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="min-h-[42px] px-2.5 rounded-xl bg-white border border-[#1C191D]/20 text-xs font-semibold disabled:opacity-60"
+                          >
+                            Não
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(tx.id)}
+                          className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[#1C191D]/55 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200"
+                          aria-label="Excluir atendimento"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      ))}
                   </div>
                 </div>
               );

@@ -389,6 +389,7 @@ export function CaixaApp() {
                 showGestaoLink={true}
                 onSaveTransaction={handleSaveTransaction}
                 onUpdateTransaction={handleUpdateTransaction}
+                onDeleteTransaction={handleDeleteTransaction}
                 onNotify={notify}
               />
             )}

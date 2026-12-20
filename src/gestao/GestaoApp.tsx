@@ -190,6 +190,12 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
     return updated;
   };
 
+  const handleDeleteTransaction = async (id: string) => {
+    await storageService.deleteTransaction(id);
+    setTransactions((prev) => prev.filter((t) => t.id !== id));
+    notify('info', 'Lançamento excluído.');
+  };
+
   const handleSaveClient = async (input: SaveClientInput, existingId?: string) => {
     const saved = await storageService.saveClient(input, existingId);
     setClients((prev) => {
@@ -569,6 +575,7 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
                       skipPinGate={true}
                       onSaveTransaction={handleSaveTransaction}
                       onUpdateTransaction={handleUpdateTransaction}
+                      onDeleteTransaction={handleDeleteTransaction}
                       onNotify={notify}
                     />
                   )}
@@ -579,6 +586,7 @@ function GestaoShell({ authUser, onSignOut }: GestaoShellProps) {
                       salon={salon}
                       onSaveTransaction={handleSaveTransaction}
                       onUpdateTransaction={handleUpdateTransaction}
+                      onDeleteTransaction={handleDeleteTransaction}
                       onNotify={notify}
                     />
                   )}
