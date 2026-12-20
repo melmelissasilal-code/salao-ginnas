@@ -1,3 +1,4 @@
+import type { ProfessionalRepasseDetail } from './dashboard';
 import { getProfessionalLabel } from './defaults';
 import { formatBRL, formatDateBR, safeNumber } from './pricing';
 import {
@@ -89,6 +90,60 @@ export function formatClosingReport(
     ``,
     `— ${salonName} | ${salonAddress} | ${salonInstagram}`
   );
+
+  return lines.join('\n');
+}
+
+export function formatRepasseReport(
+  profReport: ProfessionalRepasseDetail,
+  periodLabel: string,
+  salon?: Pick<SalonProfile, 'name'>
+): string {
+  const salonName = salon?.name || SALON_INFO.name;
+
+  const lines: string[] = [
+    `💅 *EXTRATO DE REPASSE — ${profReport.label.toUpperCase()}*`,
+    `📅 Período: ${periodLabel}`,
+    ``,
+    `✨ Atendimentos: *${profReport.serviceCount}*`,
+    `💰 Produção bruta: *${formatBRL(profReport.grossTotal)}*`,
+    `✅ *Total de Repasse: ${formatBRL(profReport.commissionTotal)}*`,
+  ];
+
+  if (profReport.transferPaid > 0) {
+    lines.push(
+      `💸 Já repassado: ${formatBRL(profReport.transferPaid)} | Pendente: *${formatBRL(profReport.pendingTransfer)}*`
+    );
+  }
+
+  if (profReport.pendingPriceCount > 0) {
+    lines.push(
+      `⏳ Aguardando definição de valor: *${profReport.pendingPriceCount} serviço(s)*`
+    );
+  }
+
+  lines.push(``, `📋 *Serviços realizados:*`);
+
+  for (const tx of profReport.services) {
+    const dateShort = formatDateBR(tx.date).slice(0, 5);
+    const clientAndDesc = tx.clientName?.trim()
+      ? `${tx.clientName.trim()} — ${tx.description}`
+      : tx.description;
+    const amount = Math.max(0, safeNumber(tx.amount, 0));
+
+    if (amount <= 0) {
+      lines.push(`• ${dateShort} · ${clientAndDesc} — _Aguardando valor_`);
+    } else {
+      const payLabel = PAYMENT_LABELS[tx.paymentMethod] || tx.paymentMethod;
+      const commission = safeNumber(tx.commissionAmount, 0);
+      const rate = tx.commissionRate ?? profReport.defaultCommissionRate;
+      lines.push(
+        `• ${dateShort} · ${clientAndDesc} · ${formatBRL(amount)} (${payLabel}) → *${formatBRL(commission)}*${rate > 0 ? ` (${rate}%)` : ''}`
+      );
+    }
+  }
+
+  lines.push(``, `— ${salonName}`);
 
   return lines.join('\n');
 }

@@ -7,9 +7,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Copy,
+  MessageCircle,
+  Pencil,
   Receipt,
   Scissors,
   Wallet,
+  X,
 } from 'lucide-react';
 import type { ToastKind } from '../../caixa/components/Toast';
 import {
@@ -19,6 +23,10 @@ import {
   listAvailableWeeks,
 } from '../../caixa/domain/dashboard';
 import { DEFAULT_PROFESSIONALS } from '../../caixa/domain/defaults';
+import {
+  buildWhatsAppShareUrl,
+  formatRepasseReport,
+} from '../../caixa/domain/formatters';
 import { formatBRL, formatDateBR, getLocalDateISO, safeNumber } from '../../caixa/domain/pricing';
 import {
   PAYMENT_LABELS,
@@ -80,8 +88,11 @@ export function DreRepasseTab({
     retirada_pessoal: true,
   });
   const [selectedProfSlug, setSelectedProfSlug] = useState<string>('');
+  const [serviceFilter, setServiceFilter] = useState<'todos' | 'sem_valor'>('todos');
   const [recordingTransfer, setRecordingTransfer] = useState<boolean>(false);
   const [draftPrices, setDraftPrices] = useState<Record<string, string>>({});
+  const [draftPayments, setDraftPayments] = useState<Record<string, PaymentMethod>>({});
+  const [editingRowIds, setEditingRowIds] = useState<Record<string, boolean>>({});
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
 
   const currentWeekIndex = useMemo(() => {
@@ -131,6 +142,14 @@ export function DreRepasseTab({
     [report.repassesByProfessional, effectiveProfSlug]
   );
 
+  const visibleProfServices = useMemo(() => {
+    const list = selectedProfReport?.services ?? [];
+    if (serviceFilter === 'sem_valor') {
+      return list.filter((tx) => safeNumber(tx.amount, 0) <= 0);
+    }
+    return list;
+  }, [selectedProfReport, serviceFilter]);
+
   const toggleCategory = (key: string) => {
     setExpandedCategories((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -171,19 +190,67 @@ export function DreRepasseTab({
     }
   };
 
-  const handleSaveServicePrice = async (tx: Transaction) => {
+  const handleSendRepasseWhatsApp = () => {
+    if (!selectedProfReport) return;
+    const text = formatRepasseReport(selectedProfReport, periodLabel, salon);
+    window.open(buildWhatsAppShareUrl(text), '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyRepasseReport = async () => {
+    if (!selectedProfReport) return;
+    const text = formatRepasseReport(selectedProfReport, periodLabel, salon);
+    try {
+      await navigator.clipboard.writeText(text);
+      onNotify('success', 'Extrato de repasse copiado!');
+    } catch {
+      onNotify('error', 'Não foi possível copiar o extrato.');
+    }
+  };
+
+  const startEditingRow = (tx: Transaction) => {
+    setEditingRowIds((prev) => ({ ...prev, [tx.id]: true }));
+    setDraftPrices((prev) =>
+      tx.id in prev ? prev : { ...prev, [tx.id]: tx.amount > 0 ? String(tx.amount) : '' }
+    );
+    setDraftPayments((prev) => ({ ...prev, [tx.id]: tx.paymentMethod }));
+  };
+
+  const cancelEditingRow = (txId: string) => {
+    setEditingRowIds((prev) => {
+      if (!(txId in prev)) return prev;
+      const next = { ...prev };
+      delete next[txId];
+      return next;
+    });
+    setDraftPrices((prev) => {
+      if (!(txId in prev)) return prev;
+      const next = { ...prev };
+      delete next[txId];
+      return next;
+    });
+    setDraftPayments((prev) => {
+      if (!(txId in prev)) return prev;
+      const next = { ...prev };
+      delete next[txId];
+      return next;
+    });
+  };
+
+  const handleSaveServiceRow = async (tx: Transaction) => {
     const raw = draftPrices[tx.id];
     const nextAmount = raw !== undefined ? Math.max(0, safeNumber(raw, 0)) : tx.amount;
+    const nextPayment = draftPayments[tx.id] ?? tx.paymentMethod;
     setSavingRowId(tx.id);
     try {
-      await onUpdateTransaction(tx.id, { amount: nextAmount });
-      setDraftPrices((prev) => {
-        if (!(tx.id in prev)) return prev;
-        const next = { ...prev };
-        delete next[tx.id];
-        return next;
+      await onUpdateTransaction(tx.id, {
+        amount: nextAmount,
+        paymentMethod: nextPayment,
       });
-      onNotify('success', `Valor atualizado: ${tx.description} → ${formatBRL(nextAmount)}`);
+      cancelEditingRow(tx.id);
+      onNotify(
+        'success',
+        `Atendimento atualizado: ${tx.description} → ${formatBRL(nextAmount)} (${PAYMENT_LABELS[nextPayment]})`
+      );
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Erro ao salvar valor.');
     } finally {
@@ -593,15 +660,74 @@ export function DreRepasseTab({
                         : `Lançar Repasse de ${formatBRL(selectedProfReport.pendingTransfer)}`}
                     </button>
                   )}
+
+                  {selectedProfReport.serviceCount > 0 && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSendRepasseWhatsApp}
+                        className="min-h-[38px] px-3 rounded-xl bg-[#D48394] text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        Enviar no WhatsApp
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyRepasseReport()}
+                        className="min-h-[38px] px-3 rounded-xl bg-white/15 text-white hover:bg-white/20 font-bold text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        Copiar extrato
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {selectedProfReport.pendingPriceCount > 0 && (
-                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-900 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>
-                      <strong>{selectedProfReport.pendingPriceCount}</strong> atendimento(s) sem
-                      valor definido. Preencha o preço abaixo para atualizar o repasse.
-                    </span>
+                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>
+                        <strong>{selectedProfReport.pendingPriceCount}</strong> atendimento(s) sem
+                        valor definido. Preencha o preço abaixo para atualizar o repasse.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setServiceFilter((prev) => (prev === 'sem_valor' ? 'todos' : 'sem_valor'))
+                      }
+                      className="min-h-[32px] px-2.5 rounded-lg bg-amber-200/80 hover:bg-amber-200 text-amber-950 font-extrabold text-[11px] shrink-0"
+                    >
+                      {serviceFilter === 'sem_valor' ? 'Ver todos' : 'Ver só sem valor'}
+                    </button>
+                  </div>
+                )}
+
+                {selectedProfReport.services.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setServiceFilter('todos')}
+                      className={`min-h-[34px] px-3 rounded-xl text-xs font-bold border ${
+                        serviceFilter === 'todos'
+                          ? 'bg-[#1C191D] text-white border-[#1C191D]'
+                          : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15'
+                      }`}
+                    >
+                      Todos ({selectedProfReport.serviceCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setServiceFilter('sem_valor')}
+                      className={`min-h-[34px] px-3 rounded-xl text-xs font-bold border ${
+                        serviceFilter === 'sem_valor'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-amber-50 text-amber-900 border-amber-300'
+                      }`}
+                    >
+                      Sem valor ({selectedProfReport.pendingPriceCount})
+                    </button>
                   </div>
                 )}
 
@@ -609,9 +735,13 @@ export function DreRepasseTab({
                   <p className="text-xs text-[#1C191D]/60 py-2">
                     Nenhum serviço de {selectedProfReport.label} neste período.
                   </p>
+                ) : visibleProfServices.length === 0 ? (
+                  <p className="text-xs text-[#1C191D]/60 py-2">
+                    Todos os atendimentos deste período já estão com valor definido.
+                  </p>
                 ) : (
                   <div className="space-y-2 max-h-[460px] overflow-y-auto pr-0.5">
-                    {selectedProfReport.services.map((tx) => {
+                    {visibleProfServices.map((tx) => {
                       const amount = Math.max(0, safeNumber(tx.amount, 0));
                       const commission = safeNumber(tx.commissionAmount, 0);
                       const salonShare =
@@ -620,8 +750,9 @@ export function DreRepasseTab({
                           : amount - commission;
                       const rate = tx.commissionRate ?? selectedProfReport.defaultCommissionRate;
                       const isMissingPrice = amount <= 0;
-                      const isEditing = tx.id in draftPrices;
+                      const isEditing = Boolean(editingRowIds[tx.id]);
                       const isSaving = savingRowId === tx.id;
+                      const currentPay = draftPayments[tx.id] ?? tx.paymentMethod;
 
                       return (
                         <div
@@ -662,8 +793,21 @@ export function DreRepasseTab({
                             </div>
                           </div>
 
+                          {!isMissingPrice && !isEditing && (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => startEditingRow(tx)}
+                                className="min-h-[32px] px-2.5 rounded-lg bg-white border border-[#1C191D]/15 text-[11px] font-bold text-[#1C191D] inline-flex items-center gap-1"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                Editar
+                              </button>
+                            </div>
+                          )}
+
                           {(isMissingPrice || isEditing) && (
-                            <div className="flex items-center gap-2 pt-1">
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
                               <input
                                 type="number"
                                 inputMode="decimal"
@@ -679,15 +823,42 @@ export function DreRepasseTab({
                                 placeholder="Valor R$"
                                 className="w-28 min-h-[38px] px-2.5 rounded-lg bg-white border border-[#1C191D]/20 text-xs font-bold"
                               />
+                              <select
+                                value={currentPay}
+                                onChange={(e) =>
+                                  setDraftPayments((prev) => ({
+                                    ...prev,
+                                    [tx.id]: e.target.value as PaymentMethod,
+                                  }))
+                                }
+                                className="min-h-[38px] px-2.5 rounded-lg bg-white border border-[#1C191D]/20 text-xs font-bold"
+                              >
+                                {(['pix', 'dinheiro', 'cartao'] as PaymentMethod[]).map((m) => (
+                                  <option key={m} value={m}>
+                                    {PAYMENT_LABELS[m]}
+                                  </option>
+                                ))}
+                              </select>
                               <button
                                 type="button"
                                 disabled={isSaving}
-                                onClick={() => void handleSaveServicePrice(tx)}
+                                onClick={() => void handleSaveServiceRow(tx)}
                                 className="min-h-[38px] px-3 rounded-lg bg-[#1C191D] text-white text-xs font-bold flex items-center gap-1 disabled:opacity-60"
                               >
                                 <Check className="w-3.5 h-3.5 text-[#D8B27A]" />
                                 {isSaving ? 'Salvando...' : 'Salvar'}
                               </button>
+                              {!isMissingPrice && (
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => cancelEditingRow(tx.id)}
+                                  className="min-h-[38px] px-2.5 rounded-lg bg-white border border-[#1C191D]/20 text-xs font-bold text-[#1C191D]/80 flex items-center gap-1 disabled:opacity-60"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  Cancelar
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>

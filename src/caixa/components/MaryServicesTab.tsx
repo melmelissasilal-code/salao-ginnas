@@ -51,6 +51,7 @@ export function MaryServicesTab({
   });
 
   const [periodMode, setPeriodMode] = useState<MaryPeriodMode>('semana');
+  const [serviceFilter, setServiceFilter] = useState<'todos' | 'sem_valor'>('todos');
 
   const availableWeeks = useMemo(
     () => listAvailableWeeks(transactions, todayISO),
@@ -147,6 +148,13 @@ export function MaryServicesTab({
     }
     return activeWeek?.label ?? 'Semana atual';
   }, [periodMode, availableMonths, selectedMonthKey, activeWeek]);
+
+  const visibleServices = useMemo(() => {
+    if (serviceFilter === 'sem_valor') {
+      return myServices.filter((tx) => safeNumber(tx.amount, 0) <= 0);
+    }
+    return myServices;
+  }, [myServices, serviceFilter]);
 
   return (
     <div className="space-y-4">
@@ -299,12 +307,23 @@ export function MaryServicesTab({
       </div>
 
       {stats.pendingPriceCount > 0 && (
-        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs text-amber-900 flex items-center gap-2">
-          <Clock className="w-4 h-4 shrink-0 text-amber-700" />
-          <span>
-            <strong>{stats.pendingPriceCount}</strong> serviço(s) ainda aguardando definição de
-            valor pela Gina.
-          </span>
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Clock className="w-4 h-4 shrink-0 text-amber-700" />
+            <span>
+              <strong>{stats.pendingPriceCount}</strong> serviço(s) ainda aguardando definição de
+              valor pela Gina.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setServiceFilter((prev) => (prev === 'sem_valor' ? 'todos' : 'sem_valor'))
+            }
+            className="min-h-[32px] px-2.5 rounded-lg bg-amber-200/80 hover:bg-amber-200 text-amber-950 font-extrabold text-[11px] shrink-0"
+          >
+            {serviceFilter === 'sem_valor' ? 'Ver todos' : 'Ver só sem valor'}
+          </button>
         </div>
       )}
 
@@ -314,16 +333,47 @@ export function MaryServicesTab({
           <h3 className="text-sm font-extrabold text-[#1C191D]">
             Todos os Serviços Realizados
           </h3>
-          <span className="text-xs font-bold text-[#1C191D]/60">{myServices.length}</span>
+          <span className="text-xs font-bold text-[#1C191D]/60">{visibleServices.length}</span>
         </div>
+
+        {myServices.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setServiceFilter('todos')}
+              className={`min-h-[34px] px-3 rounded-xl text-xs font-bold border ${
+                serviceFilter === 'todos'
+                  ? 'bg-[#1C191D] text-white border-[#1C191D]'
+                  : 'bg-[#FAF6F4] text-[#1C191D] border-[#1C191D]/15'
+              }`}
+            >
+              Todos ({myServices.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setServiceFilter('sem_valor')}
+              className={`min-h-[34px] px-3 rounded-xl text-xs font-bold border ${
+                serviceFilter === 'sem_valor'
+                  ? 'bg-amber-600 text-white border-amber-600'
+                  : 'bg-amber-50 text-amber-900 border-amber-300'
+              }`}
+            >
+              Sem valor ({stats.pendingPriceCount})
+            </button>
+          </div>
+        )}
 
         {myServices.length === 0 ? (
           <p className="text-xs text-[#1C191D]/60 py-3 text-center">
             Nenhum serviço registrado para {profLabel} neste período.
           </p>
+        ) : visibleServices.length === 0 ? (
+          <p className="text-xs text-[#1C191D]/60 py-3 text-center">
+            Todos os serviços deste período já estão com valor definido.
+          </p>
         ) : (
           <div className="space-y-2">
-            {myServices.map((tx) => {
+            {visibleServices.map((tx) => {
               const amount = Math.max(0, safeNumber(tx.amount, 0));
               const commission =
                 tx.commissionAmount !== undefined ? safeNumber(tx.commissionAmount, 0) : 0;
