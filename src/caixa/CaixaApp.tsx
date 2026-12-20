@@ -296,7 +296,15 @@ export function CaixaApp() {
 
             <button
               type="button"
-              onClick={() => void refreshData()}
+              onClick={() => {
+                void refreshData();
+                if ('serviceWorker' in navigator) {
+                  void navigator.serviceWorker
+                    .getRegistration()
+                    .then((reg) => reg?.update())
+                    .catch(() => undefined);
+                }
+              }}
               className="min-h-[40px] min-w-[40px] rounded-xl bg-white/10 flex items-center justify-center hover:bg-white/20"
               aria-label="Atualizar dados"
             >
@@ -402,7 +410,7 @@ export function CaixaApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 transition-all ${
+                className={`min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-0.5 transition-all ${
                   active
                     ? 'bg-[#1C191D] text-white'
                     : 'text-[#1C191D]/65 hover:bg-[#FAF6F4]'
@@ -413,7 +421,9 @@ export function CaixaApp() {
                     active ? 'text-[#D8B27A]' : 'text-[#1C191D]/70'
                   }`}
                 />
-                <span className="text-[11px] font-bold leading-none">{item.label}</span>
+                <span className="text-[10px] sm:text-[11px] font-bold leading-none truncate max-w-full">
+                  {item.label}
+                </span>
               </button>
             );
           })}

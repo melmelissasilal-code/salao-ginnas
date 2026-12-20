@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ginnas-cache-v7';
+const CACHE_NAME = 'ginnas-cache-v8';
 const PRE_CACHE = [
   '/',
   '/index.html',
@@ -13,11 +13,20 @@ const PRE_CACHE = [
   '/apple-touch-icon.png',
 ];
 
-// Instalação: pré-cache tolerante a falhas individuais
+// Instalação: pré-cache tolerante a falhas individuais (forçando busca fresca)
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(PRE_CACHE.map((url) => cache.add(url)));
+      return Promise.allSettled(
+        PRE_CACHE.map((url) =>
+          fetch(url, { cache: 'reload' }).then((res) => {
+            if (res && res.ok) {
+              return cache.put(url, res);
+            }
+            return undefined;
+          })
+        )
+      );
     })
   );
   self.skipWaiting();
@@ -61,8 +70,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const acceptHeader = event.request.headers.get('accept') || '';
+  const isHtmlNavigation =
+    event.request.mode === 'navigate' || acceptHeader.includes('text/html');
+  const networkRequest = isHtmlNavigation
+    ? fetch(event.request, { cache: 'no-cache' })
+    : fetch(event.request);
+
   event.respondWith(
-    fetch(event.request)
+    networkRequest
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const cacheCopy = networkResponse.clone();
@@ -78,7 +94,6 @@ self.addEventListener('fetch', (event) => {
           return cachedResponse;
         }
 
-        const acceptHeader = event.request.headers.get('accept') || '';
         if (acceptHeader.includes('text/html')) {
           const fallbackUrl = url.pathname.startsWith('/gestao')
             ? '/gestao/index.html'
